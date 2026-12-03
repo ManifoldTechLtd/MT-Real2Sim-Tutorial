@@ -27,8 +27,9 @@ MSG="$(python3 - "$WP_FILE" <<'PY'
 import sys, yaml
 wp = yaml.safe_load(open(sys.argv[1]))['waypoints']
 items = ", ".join(
-    "{x: %s, y: %s, yaw: %s, dwell_sec: %s, name: '%s'}" % (
-        w['x'], w['y'], w.get('yaw', 0.0), w.get('dwell_sec', 0.0), w['name'])
+    "{x: %s, y: %s, %syaw: %s, dwell_sec: %s, name: '%s'}" % (
+        w['x'], w['y'], ("z: %s, " % w['z']) if 'z' in w else "",
+        w.get('yaw', 0.0), w.get('dwell_sec', 0.0), w['name'])
     for w in wp)
 print("{waypoints: [%s], loop: false, temporary: false}" % items)
 PY

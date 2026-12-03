@@ -29,18 +29,22 @@ MSG_POSE = 0x01        # Isaac → ROS1: 机器人位姿 + 速度
 MSG_POINTCLOUD = 0x02  # Isaac → ROS1: LiDAR 点云
 MSG_CMD_VEL = 0x03     # ROS1 → Isaac: 速度指令
 MSG_IMAGE = 0x04       # Isaac → ROS1: Camera 图像 (JPEG 压缩)
+MSG_DEPTH = 0x07       # Isaac → ROS: Camera 深度图 (16UC1 mm, zlib 压缩)
 MSG_IMU = 0x05         # Isaac → ROS1: IMU 数据
 MSG_CLOCK = 0x06       # Isaac → ROS1: simulation time in seconds
 MSG_RESET = 0x30       # ROS1 → Isaac: 复位请求 (to_start 或 原地恢复)
+MSG_SET_POSE = 0x31    # ROS2 → Isaac: 传送到任意 (x, y, yaw[, z])
 
 MSG_TYPE_NAMES = {
     MSG_POSE: "POSE",
     MSG_POINTCLOUD: "POINTCLOUD",
     MSG_CMD_VEL: "CMD_VEL",
     MSG_IMAGE: "IMAGE",
+    MSG_DEPTH: "DEPTH",
     MSG_IMU: "IMU",
     MSG_CLOCK: "CLOCK",
     MSG_RESET: "RESET",
+    MSG_SET_POSE: "SET_POSE",
 }
 
 
@@ -154,6 +158,38 @@ def encode_image(rgb: np.ndarray, frame_id: str = "camera",
             "quat_xyzw": [float(v) for v in quat],
         }
     return encode_message(MSG_IMAGE, payload)
+
+
+def encode_depth(depth_m: np.ndarray, frame_id: str = "camera",
+                 timestamp=None, intrinsics: dict = None,
+                 max_mm: int = 20000) -> bytes:
+    """编码 DEPTH 消息 (float 米 → uint16 毫米 + zlib, 非压缩 PNG 替代品)。
+
+    Args:
+        depth_m: ndarray (H, W), float32 米; inf/nan 按 max_mm 截断
+        max_mm: 最大深度 (毫米), 超出/无效按该值饱和
+    """
+    import zlib
+    if timestamp is None:
+        timestamp = time.time()
+    d = np.asarray(depth_m, dtype=np.float32)
+    d = np.nan_to_num(d, nan=0.0, posinf=0.0, neginf=0.0)
+    mm = np.clip(d * 1000.0, 0, max_mm).astype(np.uint16)
+    payload = {
+        "ts": float(timestamp),
+        "frame_id": frame_id,
+        "width": int(mm.shape[1]),
+        "height": int(mm.shape[0]),
+        "encoding": "16UC1_mm",
+        "max_mm": int(max_mm),
+        "data": zlib.compress(mm.tobytes(), 1),
+    }
+    if intrinsics is not None:
+        payload["intrinsics"] = {
+            k: (int(v) if k in ('width', 'height') else float(v))
+            for k, v in intrinsics.items()
+            if k in ('fx', 'fy', 'cx', 'cy', 'width', 'height')}
+    return encode_message(MSG_DEPTH, payload)
 
 
 def encode_imu(lin_acc: np.ndarray, ang_vel: np.ndarray,

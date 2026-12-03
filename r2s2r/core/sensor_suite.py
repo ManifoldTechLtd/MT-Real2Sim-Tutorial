@@ -121,6 +121,44 @@ def create_camera_writer(render_product):
     return writer
 
 
+def create_camera_depth_writer(render_product):
+    """Cache only the latest depth frame (meters, float32) and its simulation stamp."""
+    import omni.replicator.core as rep
+
+    class CameraDepthWriter(rep.Writer):
+        def __init__(self):
+            self.annotators = [
+                rep.AnnotatorRegistry.get_annotator('distance_to_camera', device='cpu'),
+                rep.AnnotatorRegistry.get_annotator('IsaacReadSimulationTime',
+                    init_params={'resetOnStop': True}),
+            ]
+            self.latest = {}
+
+        def write(self, data):
+            try:
+                depth = data.get('distance_to_camera')
+                if depth is None:
+                    # 某些版本 annotator 输出键名不同, 记录键名便于诊断
+                    self.latest = {'error': f"no distance_to_camera; keys={sorted(data.keys())}"}
+                    return
+                stamp = 0.0
+                sim_time = data.get('IsaacReadSimulationTime')
+                if isinstance(sim_time, dict):
+                    stamp = float(sim_time.get('stamp', 0.0) or 0.0)
+                elif sim_time is not None:
+                    try:
+                        stamp = float(sim_time)
+                    except (TypeError, ValueError):
+                        stamp = 0.0
+                self.latest = {'depth': depth, 'depth_stamp': stamp}
+            except (ValueError, KeyError, TypeError) as error:
+                self.latest = {'error': str(error)}
+
+    writer = CameraDepthWriter()
+    writer.attach([render_product])
+    return writer
+
+
 class SensorSuite:
     """
     传感器套件: 从 calibration 目录读取外参 + 内参文件,
@@ -135,7 +173,8 @@ class SensorSuite:
 
     def __init__(self, calibration_dir: str, parent_prim_path: str,
                  sim_z_offset: float = 0.0, camera_render_scale: float = 1.0,
-                 camera_clip_near: float = 0.05, camera_clip_far: float = 1000.0):
+                 camera_clip_near: float = 0.05, camera_clip_far: float = 1000.0,
+                 camera_depth: bool = False):
         """
         Args:
             calibration_dir: calibration/ 目录的绝对路径
@@ -161,6 +200,8 @@ class SensorSuite:
         self._camera_writers = {}
         self._camera_render_products = {}
         self._camera_intrinsics = {}
+        self._camera_depth = bool(camera_depth)
+        self._camera_depth_writers = {}
         # 传感器配置字典 (解析后)
         self._sensor_configs = {}
 
@@ -337,6 +378,10 @@ class SensorSuite:
                     sensor.prim_path, sensor.get_resolution(), force_new=True)
                 self._camera_render_products[name] = render_product
                 self._camera_writers[name] = create_camera_writer(render_product)
+                if self._camera_depth:
+                    if name in self._camera_depth_writers:
+                        self._camera_depth_writers.pop(name).detach()
+                    self._camera_depth_writers[name] = create_camera_depth_writer(render_product)
             else:
                 sensor.initialize()
             print(f"  [SensorSuite] 已初始化: {name} ({sensor_type})")
@@ -348,7 +393,8 @@ class SensorSuite:
 
     def close(self):
         """Detach owned writers before destroying owned camera render products."""
-        for writers in (self._camera_writers, self._lidar_writers):
+        for writers in (self._camera_writers, self._camera_depth_writers,
+                        self._lidar_writers):
             for writer in writers.values():
                 writer.detach()
             writers.clear()
@@ -371,7 +417,11 @@ class SensorSuite:
             sensor_type = self._sensor_configs[name]["type"]
             try:
                 if sensor_type == "camera":
-                    result[name] = self._camera_writers[name].latest
+                    data = dict(self._camera_writers[name].latest)
+                    depth_writer = self._camera_depth_writers.get(name)
+                    if depth_writer is not None and depth_writer.latest:
+                        data.update(depth_writer.latest)
+                    result[name] = data
                 elif sensor_type == "lidar":
                     result[name] = self._lidar_writers[name].latest
                 elif sensor_type == "imu":
@@ -408,7 +458,11 @@ class SensorSuite:
                 continue
             try:
                 if sensor_type == "camera":
-                    result[name] = self._camera_writers[name].latest
+                    data = dict(self._camera_writers[name].latest)
+                    depth_writer = self._camera_depth_writers.get(name)
+                    if depth_writer is not None and depth_writer.latest:
+                        data.update(depth_writer.latest)
+                    result[name] = data
                 elif sensor_type == "lidar":
                     result[name] = self._lidar_writers[name].latest
                 elif sensor_type == "imu":

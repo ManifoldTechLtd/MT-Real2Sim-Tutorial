@@ -35,6 +35,7 @@ services:
       - ROBOT_TYPE=${ROBOT_TYPE:-kinematic_car}
       - SCENE_PATH=${SCENE_PATH:-}
       - SIM_CONFIG=${SIM_CONFIG:-r2s2r/configs/config.yaml}
+      - SIM_HEADLESS=${SIM_HEADLESS:-0}
       - PHYSX_GPU_DYNAMICS=${PHYSX_GPU_DYNAMICS:-}
       - PHYSX_DEVICE=${PHYSX_DEVICE:-}
       - COLLISION_APPROX=${COLLISION_APPROX:-meshSimplification}

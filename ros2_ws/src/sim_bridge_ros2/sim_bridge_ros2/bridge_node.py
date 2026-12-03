@@ -38,9 +38,9 @@ import rclpy
 from geometry_msgs.msg import PoseStamped, TransformStamped, Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
-from sensor_msgs.msg import CompressedImage, Imu, PointCloud2, PointField
+from sensor_msgs.msg import CameraInfo, CompressedImage, Image, Imu, PointCloud2, PointField
 from std_msgs.msg import Empty, String
 from rosgraph_msgs.msg import Clock as ClockMsg
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
@@ -50,7 +50,7 @@ from .camera_projection import (colorize_points, compose_transform,
 from .impairment import (CloudImpair, CmdImpair, ImuImpair, OdomImpair,
                          make_profile)
 from .frame_math import compose_pose
-from .protocol import (MSG_CLOCK, MSG_IMAGE, MSG_IMU, MSG_POINTCLOUD, MSG_POSE,
+from .protocol import (MSG_CLOCK, MSG_DEPTH, MSG_IMAGE, MSG_IMU, MSG_POINTCLOUD, MSG_POSE,
                        decode_message, encode_cmd_vel, encode_reset,
                        encode_set_pose)
 
@@ -183,6 +183,13 @@ class SimBridgeNode(Node):
         self.img_pub = self.create_publisher(CompressedImage, '/camera/image/compressed',
                                              _sensor_qos(5))
         self.imu_pub = self.create_publisher(Imu, '/imu/data', _sensor_qos(50))
+        self.depth_pub = self.create_publisher(Image, '/odin1/depth', _sensor_qos(2))
+        self.depth_info_pub = self.create_publisher(
+            CameraInfo, '/odin1/depth/camera_info',
+            QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST,
+                       reliability=ReliabilityPolicy.RELIABLE,
+                       durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self._last_depth_info = 0.0
         self.odin_odom_pub = None
         self.odin_cloud_pub = None
         self.odin_img_pub = None
@@ -477,6 +484,8 @@ class SimBridgeNode(Node):
             self._publish_pointcloud(payload)
         elif msg_type == MSG_IMAGE:
             self._publish_image(payload)
+        elif msg_type == MSG_DEPTH:
+            self._publish_depth(payload)
         elif msg_type == MSG_IMU:
             self._publish_imu(payload)
 
@@ -652,6 +661,44 @@ class SimBridgeNode(Node):
         self.img_pub.publish(msg)
         if self.odin_img_pub is not None:
             self.odin_img_pub.publish(msg)
+
+    def _publish_depth(self, d):
+        """发布车头相机深度图 (16UC1, 毫米) 与 CameraInfo。"""
+        try:
+            import zlib
+            width = int(d['width'])
+            height = int(d['height'])
+            raw = zlib.decompress(bytes(d['data']))
+            if len(raw) != width * height * 2:
+                return
+            msg = Image()
+            msg.header.stamp = self._stamp(d.get('ts', 0.0))
+            msg.header.frame_id = d.get('frame_id', 'camera1')
+            msg.height = height
+            msg.width = width
+            msg.encoding = '16UC1'
+            msg.is_bigendian = 0
+            msg.step = width * 2
+            msg.data = raw
+            self.depth_pub.publish(msg)
+            self.stats['depth'] = self.stats.get('depth', 0) + 1
+            info = d.get('intrinsics')
+            now_wall = time.time()
+            if info and self.depth_info_pub is not None and now_wall - self._last_depth_info >= 1.0:
+                ci = CameraInfo()
+                ci.header = msg.header
+                ci.width = int(info.get('width', width))
+                ci.height = int(info.get('height', height))
+                fx = float(info['fx']); fy = float(info['fy'])
+                cx = float(info['cx']); cy = float(info['cy'])
+                ci.k = [fx, 0.0, cx, 0.0, fy, cy, 0.0, 0.0, 1.0]
+                ci.p = [fx, 0.0, cx, 0.0, 0.0, fy, cy, 0.0, 0.0, 0.0, 1.0, 0.0]
+                self.depth_info_pub.publish(ci)
+                self._last_depth_info = now_wall
+        except Exception as error:
+            self.get_logger().warn(
+                f'[sim_bridge_ros2] depth decode failed: {error}',
+                throttle_duration_sec=2.0)
         self.stats['image'] += 1
         if self.camera_color:
             intr = d.get('intrinsics')

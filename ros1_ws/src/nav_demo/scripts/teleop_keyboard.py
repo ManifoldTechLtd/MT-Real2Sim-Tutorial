@@ -10,13 +10,16 @@ teleop_keyboard.py
     Space: 急停 (归零)
     Ctrl+C: 退出
 
-持续以 10Hz 发布当前速度指令, 按键改变目标速度.
+按住方向键即移动, 松开后 hold_timeout (默认 0.35s) 无按键自动停车;
+以 20Hz 连续发布, 保证仿真桥接端不因超时归零.
 """
 
 import sys
+import os
 import select
 import termios
 import tty
+import time
 
 import rospy
 from geometry_msgs.msg import Twist
@@ -25,14 +28,14 @@ HELP_TEXT = """
 ========================================
   Keyboard Teleop for Quadruped Robot
 ========================================
-  W/S  : forward / backward
-  A/D  : strafe left / right
-  Q/E  : turn left / right
+  W/S  : forward / backward   (hold to move)
+  A/D  : strafe left / right  (hold to move)
+  Q/E  : turn left / right    (hold to move)
   Space: emergency stop (zero velocity)
   Ctrl+C: quit
 ----------------------------------------
-  Velocities are held until changed.
-  Publishing at 10 Hz continuously.
+  Release the key to stop (auto-stop after 0.35s).
+  Publishing at 20 Hz continuously.
 ========================================
 """
 
@@ -47,20 +50,24 @@ BINDINGS = {
 }
 
 
-def get_key_nonblocking(timeout=0.1):
-    """非阻塞读取单个按键, timeout 秒内无输入返回 ''"""
+def get_key_nonblocking(timeout=0.05):
+    """非阻塞读取单个按键, timeout 秒内无输入返回 '' (调用方已把终端置为 raw).
+
+    必须直接 read(2) 底层 fd: sys.stdin.read(1) 会把整批待读字节吞进用户态
+    缓冲, 而 select() 只看内核队列 — 按键连发(键盘 repeat / tmux send-keys)时
+    后续按键(含 Ctrl+C)永远读不到, 表现为按键无反应、无法退出.
+    """
     fd = sys.stdin.fileno()
-    old_settings = termios.tcgetattr(fd)
+    rlist, _, _ = select.select([fd], [], [], timeout)
+    if not rlist:
+        return ''
     try:
-        tty.setraw(fd)
-        rlist, _, _ = select.select([sys.stdin], [], [], timeout)
-        if rlist:
-            ch = sys.stdin.read(1)
-        else:
-            ch = ''
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
-    return ch
+        data = os.read(fd, 1)
+    except BlockingIOError:
+        return ''
+    if not data:  # EOF
+        return ''
+    return data.decode('utf-8', 'ignore')
 
 
 def other_velocity_publisher():
@@ -82,28 +89,56 @@ def main():
 
     pub = rospy.Publisher("/cmd_vel", Twist, queue_size=1)
 
-    linear_speed = rospy.get_param("~linear_speed", 1.0)
-    lateral_speed = rospy.get_param("~lateral_speed", 1.0)
-    angular_speed = rospy.get_param("~angular_speed", 1.0)
+    linear_speed = rospy.get_param("~linear_speed", 0.5)
+    lateral_speed = rospy.get_param("~lateral_speed", 0.0)
+    angular_speed = rospy.get_param("~angular_speed", 0.8)
+    hold_timeout = float(rospy.get_param("~hold_timeout", 0.35))
+    publish_rate = int(rospy.get_param("~publish_rate", 20))
 
     print(HELP_TEXT)
     print(f"Speeds: linear={linear_speed}, lateral={lateral_speed}, angular={angular_speed}")
 
-    # 当前速度状态 (持续保持直到改变)
+    # 当前速度状态
     cur_vx, cur_vy, cur_wz = 0.0, 0.0, 0.0
+    last_key_time = 0.0
 
-    rate = rospy.Rate(10)  # 10 Hz 持续发布
+    # 终端 raw 模式只设置一次 (旧实现每 0.1s 切换 raw/cooked, 会吞按键)
+    stdin_fd = None
+    old_settings = None
+    _termios_mod = None
+    try:
+        import termios as _termios
+        import tty as _tty
+        stdin_fd = sys.stdin.fileno()
+        old_settings = _termios.tcgetattr(stdin_fd)
+        _tty.setraw(stdin_fd)
+        _termios_mod = _termios
+    except Exception:  # noqa: BLE001 - 非 TTY 环境 (测试/管道) 直接跳过
+        stdin_fd = None
+        old_settings = None
+        _termios_mod = None
+
+    rate = rospy.Rate(publish_rate)
+    last_owner_check = -1e9
+    owner_blocked = False
 
     try:
         while not rospy.is_shutdown():
-            key = get_key_nonblocking(timeout=0.1)
+            key = get_key_nonblocking(timeout=0.05)
+            now = time.monotonic()
 
             if key == '\x03':  # Ctrl+C
                 break
 
-            if other_velocity_publisher():
+            if now - last_owner_check >= 1.0:
+                last_owner_check = now
+                owner_blocked = other_velocity_publisher()
+                if owner_blocked:
+                    rospy.logwarn_throttle(
+                        5, 'Automatic velocity publisher active; keyboard control paused')
+
+            if owner_blocked:
                 cur_vx = cur_vy = cur_wz = 0.0
-                rospy.logwarn_throttle(5, 'Automatic velocity publisher active; keyboard control paused')
                 rate.sleep()
                 continue
 
@@ -113,15 +148,19 @@ def main():
                     cur_vx = binding[0] * linear_speed
                     cur_vy = binding[1] * lateral_speed
                     cur_wz = binding[2] * angular_speed
+                    last_key_time = now
 
-            # 持续发布当前速度
+            # 松开按键: hold_timeout 内无新按键则自动停车
+            if (cur_vx or cur_vy or cur_wz) and now - last_key_time > hold_timeout:
+                cur_vx = cur_vy = cur_wz = 0.0
+
             twist = Twist()
             twist.linear.x = cur_vx
             twist.linear.y = cur_vy
             twist.angular.z = cur_wz
             pub.publish(twist)
 
-            status = f"vx={cur_vx:+.1f} vy={cur_vy:+.1f} wz={cur_wz:+.1f}"
+            status = f"vx={cur_vx:+.2f} vy={cur_vy:+.2f} wz={cur_wz:+.2f}"
             print(f"\r{status}    ", end="", flush=True)
 
             rate.sleep()
@@ -129,8 +168,10 @@ def main():
     except rospy.ROSInterruptException:
         pass
     finally:
+        if _termios_mod is not None and old_settings is not None and stdin_fd is not None:
+            _termios_mod.tcsetattr(stdin_fd, _termios_mod.TCSADRAIN, old_settings)
         # 发送停止指令
-        if not other_velocity_publisher():
+        if not owner_blocked:
             pub.publish(Twist())
         print("\nStopped.")
 

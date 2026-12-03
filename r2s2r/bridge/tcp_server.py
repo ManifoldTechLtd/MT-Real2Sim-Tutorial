@@ -21,8 +21,8 @@ import time
 from collections import deque
 
 from r2s2r.bridge.protocol import (
-    encode_pose, encode_pointcloud, encode_image, encode_imu, encode_clock,
-    decode_message, MSG_CMD_VEL, MSG_RESET,
+    encode_pose, encode_pointcloud, encode_image, encode_depth, encode_imu, encode_clock,
+    decode_message, MSG_CMD_VEL, MSG_RESET, MSG_SET_POSE,
     HEADER_SIZE,
 )
 
@@ -52,6 +52,10 @@ class TcpBridgeServer:
         # None = 无请求; True = 回起点; False = 原地恢复
         self._reset_request = None
         self._reset_lock = threading.Lock()
+
+        # 任意位姿传送请求 (线程安全, 一次性消费)
+        self._set_pose_request = None  # (x, y, z, yaw) or None
+        self._set_pose_lock = threading.Lock()
 
         # 发送队列 (主线程写, IO 线程发)
         self._send_queue = deque(maxlen=100)
@@ -108,6 +112,15 @@ class TcpBridgeServer:
                            intrinsics=intrinsics, body_to_camera=body_to_camera)
         self._send_queue.append(msg)
 
+    def send_depth(self, depth_m, frame_id="camera", timestamp=None,
+                   intrinsics=None, max_mm=20000):
+        """发送 DEPTH 消息 (16UC1 mm + zlib, 非阻塞)"""
+        if depth_m is None or getattr(depth_m, 'size', 0) == 0:
+            return
+        msg = encode_depth(depth_m, frame_id, timestamp,
+                           intrinsics=intrinsics, max_mm=max_mm)
+        self._send_queue.append(msg)
+
     def send_imu(self, lin_acc, ang_vel, orientation=None,
                  frame_id="imu", timestamp=None):
         """发送 IMU 消息 (非阻塞)"""
@@ -141,6 +154,17 @@ class TcpBridgeServer:
         with self._reset_lock:
             req = self._reset_request
             self._reset_request = None
+            return req
+
+    def get_set_pose_requested(self):
+        """检查并消费任意位姿传送请求 (一次性)
+
+        Returns:
+            None 或 (x, y, z_or_None, yaw)
+        """
+        with self._set_pose_lock:
+            req = self._set_pose_request
+            self._set_pose_request = None
             return req
 
     # ---- 内部 IO 线程 ----
@@ -196,6 +220,9 @@ class TcpBridgeServer:
 
             sel.register(conn, selectors.EVENT_READ)
             self._recv_buffer.clear()
+            # 丢弃旧连接的半帧和积压, 否则残帧会污染新连接帧头导致永久重连
+            self._write_buf = b""
+            self._send_queue.clear()
             print(f"[TcpBridgeServer] Client connected: {addr}")
 
         except Exception as e:
@@ -238,6 +265,17 @@ class TcpBridgeServer:
                         self._reset_request = to_start
                     print(f"[TcpBridgeServer] RESET received: "
                           f"{'to_start' if to_start else 'in_place'}")
+
+                elif msg_type == MSG_SET_POSE:
+                    x = float(payload.get("x", 0.0))
+                    y = float(payload.get("y", 0.0))
+                    yaw = float(payload.get("yaw", 0.0))
+                    z = payload.get("z")
+                    z = float(z) if z is not None else None
+                    with self._set_pose_lock:
+                        self._set_pose_request = (x, y, z, yaw)
+                    print(f"[TcpBridgeServer] SET_POSE received: "
+                          f"x={x:.2f} y={y:.2f} yaw={yaw:.2f} z={z}")
 
         except (ConnectionResetError, BrokenPipeError, OSError):
             self._handle_disconnect(sock, sel)

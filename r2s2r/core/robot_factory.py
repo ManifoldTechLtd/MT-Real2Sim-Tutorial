@@ -34,6 +34,13 @@ _ROBOT_REGISTRY = {
         # 运动学差速车: 旁路物理引擎, 适合验证导航算法 (路径规划/控制)
         "class": "r2s2r.core.kinematic_vehicle.KinematicVehicle",
         "body_link": "base_link",
+        "kinematic": True,
+    },
+    "robomaster": {
+        # RoboMaster 差速车: 复用 KinematicVehicle 运动学, 视觉为带贴图的 pb2025 模型
+        "class": "r2s2r.core.kinematic_vehicle.KinematicVehicle",
+        "body_link": "base_link",
+        "kinematic": True,
     },
 }
 
@@ -63,11 +70,11 @@ def create_quadruped(cfg: dict):
     mod = importlib.import_module(module_path)
     RobotClass = getattr(mod, class_name)
 
-    # 仅 kinematic_car 支持额外 kwargs (size / base_link_z_above_ground / 等).
+    # 仅运动学车 (kinematic_car / robomaster) 支持额外 kwargs (size / visual_usd / 等).
     # SpotFlatTerrainPolicy / Go2FlatTerrainPolicy 的构造签名固定, 不接受额外参数.
     extra_kwargs = {}
-    if robot_type == "kinematic_car":
-        extra_kwargs = dict(cfg.get("kinematic_car", {}) or {})
+    if info.get("kinematic"):
+        extra_kwargs = dict(cfg.get(robot_type) or cfg.get("kinematic_car") or {})
         # 不属于 KinematicVehicle ctor 的键 (给上层管线用, 如 run_sim.py 自身回波过滤),
         # 在此剥离避免 TypeError: unexpected keyword argument.
         for _k in ("lidar_self_filter",):
@@ -119,9 +126,10 @@ def build_quadruped_scene(world, config: dict):
 
     # 四足机器人
     quad_cfg = dict(config["quadruped"])  # 浅拷贝, 避免污染原 config
-    # 顶层 kinematic_car 段 (yaml 习惯把几何参数和 quadruped 平铺) 注入到 quad_cfg, 让 factory 透传到 ctor
-    if "kinematic_car" in config and "kinematic_car" not in quad_cfg:
-        quad_cfg["kinematic_car"] = config["kinematic_car"]
+    # 顶层 <robot_type> 段 (差速车 yaml 习惯把几何参数和 quadruped 平铺) 注入到 quad_cfg, 让 factory 透传到 ctor
+    _rt = quad_cfg.get("robot_type", "")
+    if _rt and _rt in config and _rt not in quad_cfg:
+        quad_cfg[_rt] = config[_rt]
     robot, body_prim_path = create_quadruped(quad_cfg)
 
     # 传感器套件 (可选)
@@ -144,6 +152,7 @@ def build_quadruped_scene(world, config: dict):
         sim_z_offset = (config.get("sensor_suite") or {}).get("sim_z_offset", 0.0)
         camera_render_scale = float(
             (config.get("sensor_suite") or {}).get("camera_render_scale", 1.0))
+        camera_depth = bool((config.get("sensor_suite") or {}).get("camera_depth", False))
         clip_kwargs = {}
         clip_near = (config.get("sensor_suite") or {}).get("camera_clip_near")
         clip_far = (config.get("sensor_suite") or {}).get("camera_clip_far")
@@ -152,7 +161,8 @@ def build_quadruped_scene(world, config: dict):
         if clip_far is not None:
             clip_kwargs['camera_clip_far'] = float(clip_far)
         suite = SensorSuite(calibration_dir, parent_prim, sim_z_offset=sim_z_offset,
-                            camera_render_scale=camera_render_scale, **clip_kwargs)
+                            camera_render_scale=camera_render_scale,
+                            camera_depth=camera_depth, **clip_kwargs)
         suite.build(world)
 
     return robot, suite, body_prim_path

@@ -90,7 +90,7 @@ while [[ $# -gt 0 ]]; do
             echo "用法: ./start.sh [选项]"
             echo ""
             echo "选项:"
-            echo "  --robot <type>    指定机器人类型: kinematic_car | spot | go2"
+            echo "  --robot <type>    指定机器人类型: kinematic_car | robomaster | spot | go2"
             echo "                    (默认: kinematic_car, 或使用 config.yaml 中的配置)"
             echo "  --scene <dir>     指定场景文件目录"
             echo "  --runtime <r>     ros1 | ros2（--stack ons2 时必填）"
@@ -123,9 +123,16 @@ fi
 if [ "$STACK" = "ons2" ] && [ -z "$ROBOT_TYPE" ]; then
     ROBOT_TYPE=go2
 fi
+if [ -z "$ROBOT_TYPE" ] && [ "$STACK" != "ons2" ]; then
+    ROBOT_TYPE="go2"   # 默认机型: Unitree Go2
+fi
 if [ -z "$SIM_CONFIG" ]; then
     if [ "$STACK" = "ons2" ] && [ "$ROBOT_TYPE" = "go2" ]; then
         SIM_CONFIG="r2s2r/configs/go2_office_0923.yaml"
+    elif [ "$ROBOT_TYPE" = "robomaster" ]; then
+        SIM_CONFIG="r2s2r/configs/robomaster.yaml"
+    elif [ "$ROBOT_TYPE" = "go2" ]; then
+        SIM_CONFIG="r2s2r/configs/go2_park_inspection.yaml"   # 默认场地: 园区
     else
         SIM_CONFIG="r2s2r/configs/config.yaml"
     fi
@@ -220,9 +227,9 @@ fi
 
 # 验证机器人类型
 if [ -n "$ROBOT_TYPE" ]; then
-    if [[ ! "$ROBOT_TYPE" =~ ^(kinematic_car|spot|go2)$ ]]; then
+    if [[ ! "$ROBOT_TYPE" =~ ^(kinematic_car|robomaster|spot|go2)$ ]]; then
         err "无效的机器人类型: $ROBOT_TYPE"
-        err "支持的类型: kinematic_car, spot, go2"
+        err "支持的类型: kinematic_car, robomaster, spot, go2"
         exit 1
     fi
     info "机器人类型: $ROBOT_TYPE (通过参数指定)"
@@ -471,4 +478,4 @@ echo ""
 
 # 启动 teleop (前台, Ctrl+C 触发清理)
 docker exec -it "$ROS_CONTAINER" bash -c \
-    "source /catkin_ws/devel/setup.bash && rosrun nav_demo teleop_keyboard.py _linear_speed:=1.5 _lateral_speed:=1.0 _angular_speed:=1.5"
+    "source /catkin_ws/devel/setup.bash && rosrun nav_demo teleop_keyboard.py _linear_speed:=0.5 _lateral_speed:=0.0 _angular_speed:=0.8"

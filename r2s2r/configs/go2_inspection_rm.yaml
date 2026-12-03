@@ -1,0 +1,67 @@
+# ========================================
+# Isaac Real2Sim2Real — 巡检地图 rm (inspectionMap)
+# ========================================
+# 3DGS (3dgs_rm.ply, 4.94M splats) + Mesh (mesh.ply, 3.89M→500k faces)
+# → inspection_rm.usdz (744MB)。地图 625×361 @0.05m，floor_z=-0.339。
+simulation:
+  headless: false
+  auto_play: true   # 大场景(744MB)加载晚于首次 play(), 定时补发 world.play()
+  dlss: true         # DLSS Performance 超分 (GPU 加速); 黑屏根因已证实为缓存损坏而非 DLSS
+  view_cam: true     # GUI 录制取景相机 (第三人称跟随), 与 sensor camera1 解耦
+  # render_mode: rt2  # 实测该 Isaac 5.1 构建 RT2 不可用(静默回退 RaytracedLighting), 留作升级后启用
+  window_width: 1280
+  window_height: 720
+  render_opt:
+    enabled: true
+    reflections: false
+    translucency: false
+    indirect_diffuse: false
+    shadows: false
+    ambient_occlusion: false
+
+scene:
+  environment:
+    enabled: true
+    usdz_path: "/dataset/inspection_rm_v2.usdz"  # 原 inspection_rm.usdz 的派生缓存曾被硬杀损坏致视口全黑; v2 为新缓存路径
+    position: [0.0, 0.0, 0.339]
+    orientation: [0.0, 0.0, 0.0]
+    scale: [1.0, 1.0, 1.0]
+    add_collision: true
+    keep_invisible_collision_meshes: true
+  use_default_ground: true
+  ground_z_offset: -0.02
+  physics:
+    collision_approximation: none
+    contact_offset: 0.08
+    rest_offset: 0.01
+
+quadruped:
+  robot_type: "go2"
+  prim_path: "/World/Quadruped"
+  position: [9.50, 1.50, 0.94]   # 中央台阶上方平台: 台面 z≈0.44m, 下落高度 0.5m, 避免上楼梯卡顿
+
+lighting:
+  dome_intensity: 1000.0
+  distant_intensity: 800.0
+  distant_rotation: [-80, 0, 0]
+
+sensor_suite:
+  enabled: true
+  calibration_dir: "calibration/odin1_go2"
+  camera_render_scale: 0.5
+  camera_depth: true   # 车头相机深度图 (与 /odin1/image 同一相机) → /odin1/depth
+
+bridge:
+  host: "0.0.0.0"
+  port: 9090
+  pose_rate: 50
+  pointcloud_rate: 10    # 按用户要求: 10Hz
+  image_rate: 10         # 按用户要求: 10Hz (真实时间节流)
+  image_quality: 50      # 按用户要求: 50
+  depth_rate: 5          # 深度图发布频率 (真实时间)
+  depth_max_mm: 20000    # 深度量程上限 (毫米)
+
+control:
+  linear_speed: 3.0
+  lateral_speed: 3.0
+  yaw_speed: 3.0

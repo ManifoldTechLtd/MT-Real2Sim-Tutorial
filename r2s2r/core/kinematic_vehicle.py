@@ -167,6 +167,11 @@ class KinematicVehicle:
         enable_horizontal_collision: bool = True,
         debug_terrain: bool = False,             # 打印每帧地形拟合状态 (各履带 raycast z, 过滤情况)
         visual_color=(0.85, 0.55, 0.10),
+        # 外部视觉模型 (USDZ): 设置后替代默认方块外观 (仅视觉, 运动学/碰撞不变).
+        # visual_offset 是模型基准点相对 base_link 的平移 (模型地面不在原点时用它校平).
+        visual_usd: str = "",
+        visual_offset=(0.0, 0.0, 0.0),
+        visual_scale: float = 1.0,
         ignore_lateral: bool = True,
     ):
         self._prim_path = prim_path
@@ -197,6 +202,9 @@ class KinematicVehicle:
               f"max_climb={self._max_climb_height:.2f} "
               f"max_tilt={math.degrees(self._max_tilt):.1f}°")
         self._visual_color = visual_color
+        self._visual_usd = str(visual_usd or "")
+        self._visual_offset = np.asarray(visual_offset, dtype=np.float64)
+        self._visual_scale = float(visual_scale)
         self._ignore_lateral = bool(ignore_lateral)
         # overlap_box 回调闭包用的 hit flag
         self._overlap_hit_flag = False
@@ -272,19 +280,39 @@ class KinematicVehicle:
         self._translate_op.Set(Gf.Vec3d(self._x, self._y, self._z))
         self._orient_op.Set(Gf.Quatd(1.0, Gf.Vec3d(0.0, 0.0, 0.0)))
 
-        # 车体可视化 Cube — chassis 在 base_link 几何中心, size = 1m^3, 通过 scale 缩到目标尺寸
-        cube = UsdGeom.Cube.Define(self._stage, self._visual_path)
-        cube.GetSizeAttr().Set(1.0)
-        # 设置子 Xform 的 scale 把单位立方体变成车体尺寸
-        cube_xform = UsdGeom.Xformable(cube.GetPrim())
-        cube_xform.ClearXformOpOrder()
-        scale_op = cube_xform.AddScaleOp(UsdGeom.XformOp.PrecisionDouble)
-        scale_op.Set(Gf.Vec3d(float(self._size[0]), float(self._size[1]), float(self._size[2])))
-        # 颜色
-        try:
-            cube.CreateDisplayColorAttr([Gf.Vec3f(*self._visual_color)])
-        except Exception:
-            pass
+        # 车体可视化: 外部 USDZ 模型 (带贴图) 或默认 Cube
+        if self._visual_usd:
+            vx = UsdGeom.Xform.Define(self._stage, self._visual_path)
+            vx.ClearXformOpOrder()
+            t_op = vx.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
+            t_op.Set(Gf.Vec3d(*[float(v) for v in self._visual_offset]))
+            if abs(self._visual_scale - 1.0) > 1e-9:
+                s_op = vx.AddScaleOp(UsdGeom.XformOp.PrecisionDouble)
+                s_op.Set(Gf.Vec3d(self._visual_scale, self._visual_scale, self._visual_scale))
+            if not vx.GetPrim().GetReferences().AddReference(self._visual_usd):
+                print(f"[KINEMATIC WARN] visual model reference failed: {self._visual_usd}")
+            # DAE→USD 网格常为单面且背面朝向相机, RTX 下单面背面会渲染成纯黑;
+            # 统一设为双面渲染, 保证模型正面/背面都有正确光照.
+            _vroot = str(vx.GetPrim().GetPath())
+            for _prim in self._stage.Traverse():
+                if _prim.IsA(UsdGeom.Mesh) and str(_prim.GetPath()).startswith(_vroot):
+                    UsdGeom.Mesh(_prim).CreateDoubleSidedAttr(True)
+            print(f"[KINEMATIC] visual model: {self._visual_usd} "
+                  f"offset={self._visual_offset.tolist()} scale={self._visual_scale}")
+        else:
+            # 车体可视化 Cube — chassis 在 base_link 几何中心, size = 1m^3, 通过 scale 缩到目标尺寸
+            cube = UsdGeom.Cube.Define(self._stage, self._visual_path)
+            cube.GetSizeAttr().Set(1.0)
+            # 设置子 Xform 的 scale 把单位立方体变成车体尺寸
+            cube_xform = UsdGeom.Xformable(cube.GetPrim())
+            cube_xform.ClearXformOpOrder()
+            scale_op = cube_xform.AddScaleOp(UsdGeom.XformOp.PrecisionDouble)
+            scale_op.Set(Gf.Vec3d(float(self._size[0]), float(self._size[1]), float(self._size[2])))
+            # 颜色
+            try:
+                cube.CreateDisplayColorAttr([Gf.Vec3f(*self._visual_color)])
+            except Exception:
+                pass
 
         print(f"[KINEMATIC] vehicle built @ {self._base_link_path} "
               f"size={tuple(self._size.tolist())} base_link_z_above_ground={self._base_link_z:.2f}m")

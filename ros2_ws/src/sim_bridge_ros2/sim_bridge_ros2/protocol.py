@@ -26,6 +26,7 @@ MSG_CMD_VEL = 0x03
 MSG_IMAGE = 0x04
 MSG_IMU = 0x05
 MSG_CLOCK = 0x06
+MSG_DEPTH = 0x07       # Isaac → ROS: 深度图 (16UC1 mm, zlib)
 MSG_RESET = 0x30
 MSG_SET_POSE = 0x31    # ROS → Isaac: 传送到任意 (x, y, yaw)（自动化测试用）
 
