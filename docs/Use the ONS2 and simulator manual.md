@@ -1,4 +1,4 @@
-English | [简体中文](end-to-end-scan-to-ons2.zh-CN.md)
+English | [简体中文](Use%20the%20ONS2%20and%20simulator%20manual.zh-CN.md)
 
 # From Q9000 Scanning to Isaac Sim Navigation
 

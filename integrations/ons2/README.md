@@ -1,8 +1,11 @@
 # ONS2 simulation integration (sim-side assets)
 
 This directory holds the simulator-side pieces for running the Odin Navigation Stack 2
-(ONS2) against Isaac Sim. **Usage documentation lives in the ONS2 repository:**
-`../Odin-Nav-Stack2/docs/simulation/04_simulation.md` (and `.zh-CN.md`).
+(ONS2) against Isaac Sim. **Usage documentation:** the end-to-end flow (scan → USDZ/map →
+ONS2 navigation) is in
+[`../../docs/Use the ONS2 and simulator manual.md`](../../docs/Use%20the%20ONS2%20and%20simulator%20manual.md)
+(and `.zh-CN.md`); ONS2-side integration notes live in the navigation repository
+(`docs/simulation/04_simulation.md`).
 The full topic / TF contract is in [`../../docs/simulation-interface.md`](../../docs/simulation-interface.md).
 
 ## Layout

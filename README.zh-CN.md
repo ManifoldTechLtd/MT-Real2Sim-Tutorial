@@ -2,6 +2,14 @@
 
 # Isaac Navigation Sim
 
+<p align="center">
+  <img src="asset/display/mt_r2st_logo.jpg" alt="Isaac Navigation Sim logo" height="80">
+</p>
+
+<p align="center">
+  <img src="asset/display/mt_r2s.gif" alt="Isaac Navigation Sim — 仿真演示" width="100%">
+</p>
+
 Isaac Sim 5.1 仿真 ↔ ROS1 Noetic 统一导航算法框架。支持三类机器人，用于导航算法的仿真测试和实机部署验证。
 
 > **我该拉哪个分支？** 请使用 **`master`**——它始终是已发布、验证过的仿真栈；**`v2` 是开发分支**，可能包含未发布的改动，只在参与开发时才需要拉取。
@@ -59,21 +67,39 @@ Isaac Sim 5.1 仿真 ↔ ROS1 Noetic 统一导航算法框架。支持三类机�
 ### 启动
 
 ```bash
-# 1. 默认启动（kinematic_car）
+# 默认：Unitree Go2 + 园区场地（键盘遥控模式）
 ./start.sh
 
-# 2. 启动 Spot 机器人
+# 其他机型（同样的遥控模式）
+./start.sh --robot kinematic_car
 ./start.sh --robot spot
+./start.sh --robot robomaster     # RoboMaster + rm 巡检场地
 
-# 3. 启动 Go2 机器人
-./start.sh --robot go2
-
-# 4. 指定场景目录
+# 指定场景目录（USDZ 资产）
 ./start.sh --scene /path/to/dataset
 
-# 5. 停止
+# ONS2 自主导航（ROS2）
+./start.sh --robot go2 --runtime ros2 --stack ons2 --map office_0923_sim
+
+# 停止所有容器
 ./start.sh --stop
 ```
+
+### 遥控模式
+
+默认（非 ONS2）启动流程最后会在前台运行键盘遥控：
+
+- `W/S` 前进/后退，`Q/E` 转向，`Space` 急停
+- **按住按键移动，松开后约 0.35 秒自动停车**
+- 默认速度：0.5 m/s 线速度、0.8 rad/s 角速度（可改 `start.sh`，或在 teleop 命令后加
+  `_linear_speed:=... _angular_speed:=...`）
+- 建议放在 `tmux` 里运行，之后随时 attach 按键驾驶（`Ctrl+B` 再按 `D` 退出会话）
+
+### RoboMaster 模型与 RM 场地
+
+`./start.sh --robot robomaster` 使用仓库内 [`assets/rm/`](assets/rm/README.md) 的模型与场景配置。
+先把模型（已入仓）和 rm 场地扫描（体积大、单独分发）拷贝到 `DATASET_DIR`，
+下载渠道、SHA-256 与授权注意事项见该 README。
 
 ### 首次启动
 
@@ -92,8 +118,9 @@ MAX_WAIT=1800 ./start.sh
 ## ONS2 导航集成
 
 仿真器通过 `sim_bridge`（ROS1）与 `sim_bridge_ros2`（ROS2）可直接运行 ONS2 导航栈，
-话题与 TF 契约和真机一致。**使用文档唯一来源**在 ONS2 仓库：
-[04 · Simulation](../Odin-Nav-Stack2/docs/simulation/04_simulation.zh-CN.md)。
+话题与 TF 契约和真机一致。从 Q9000 扫图、XAI 导出、USDZ/地图生成到 ONS2 导航的完整流程见
+[`docs/Use the ONS2 and simulator manual.zh-CN.md`](docs/Use%20the%20ONS2%20and%20simulator%20manual.zh-CN.md)；
+ONS2 侧的集成说明在导航仓库（`docs/simulation/04_simulation.md`）。
 
 ```bash
 ./start.sh --robot go2 --runtime ros2 --stack ons2 --map office_0923_sim
@@ -112,10 +139,22 @@ ONS2 运行还需要：导航仓库的 Go2 仿真 profile/launch、按教程导�
 | 类型 | 用途 | 特点 |
 |------|------|------|
 | **kinematic_car** | 导航算法验证 | 纯运动学模型，无物理仿真，快速迭代 |
+| **robomaster** | RoboMaster 哨兵（运动学） | 同运动学模型，贴图视觉 USDZ，适合遥控演示 |
 | **spot** | Boston Dynamics Spot | RL 步态策略，物理仿真 |
 | **go2** | Unitree Go2 | RL 步态策略，物理仿真 |
 
 **推荐**：导航算法开发优先使用 `kinematic_car`，调试完成后再迁移到 `spot` 或 `go2`。
+
+## 相机视角
+
+视口取景相机与 Odin 传感器相机是**解耦**的：
+
+- **view_cam**（自动创建，如 `/World/Quadruped/base/view_cam`）：刚性挂在车身上的第三人称相机，启动时自动设为视口相机，用于拍摄/演示。
+- **camera1**（传感器）：车头 Odin 相机。其数据驱动 `/odin1/image/compressed`、深度话题与点云着色。**不要在视口里移动它**——在视口相机菜单选中 camera1 后拖动会移动传感器本体，导致上述话题画面改变。
+
+在视口左上角相机菜单切换：拍摄/演示用 `view_cam`，自由机位用 `Perspective`；`camera1` 保持不动。
+
+深度话题（Go2 ONS2 场景配置）：`/odin1/depth`（`sensor_msgs/Image`，16UC1，毫米）与 `/odin1/depth/camera_info`，均绑定车头相机。
 
 ## ROS1 接口
 

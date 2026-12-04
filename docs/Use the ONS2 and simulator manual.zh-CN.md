@@ -1,4 +1,4 @@
-[English](end-to-end-scan-to-ons2.md) | 简体中文
+[English](Use%20the%20ONS2%20and%20simulator%20manual.md) | 简体中文
 
 # 从 Q9000 扫图到 Isaac Sim 仿真导航
 

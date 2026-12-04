@@ -42,7 +42,7 @@ quadruped:                       # 保留键名 (与 spot/go2 一致, 便于 run
   prim_path: "/World/Quadruped"
   position: [9.50, 1.50, 0.20]   # 中央平台上方 (与拍摄视频同一机位); z 起步由 raycast 覆盖
 
-# 车型几何 / 运动学参数 (尺寸来自 pb2025 模型包围盒: 0.49 × 0.37 × 0.33 m)
+# 车型几何 / 运动学参数 (size 取底盘 footprint 0.49 × 0.37 m; 视觉模型含云台全高约 0.57 m)
 robomaster:
   size: [0.49, 0.37, 0.33]
   base_link_z_above_ground: 0.20
@@ -52,6 +52,10 @@ robomaster:
   visual_offset: [0.0, 0.0, -0.124]   # 模型车轮最低点 z=-0.076, 抬到 base_link 下方对齐地面
   visual_scale: 1.0
   ignore_lateral: true
+  # 轮子滚动 (视觉): USDZ 中这些 link 是独立 Xform, 运行时按 vx/r 积分 rotateY
+  wheel_spin: true
+  wheel_links: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
+  wheel_radius: 0.076
   debug_terrain: false
 
   # RTX LiDAR 自身回波过滤 (视觉模型较小, 盒子按包围盒加余量)
@@ -63,8 +67,8 @@ robomaster:
     z_max: -0.10
 
 lighting:
-  dome_intensity: 30000.0
-  distant_intensity: 8000.0
+  dome_intensity: 8000.0
+  distant_intensity: 2000.0
   distant_rotation: [-80, 0, 0]
 
 # 传感器套件: 复用 kinematic_car 专用 calibration (lidar 距地 0.5m)

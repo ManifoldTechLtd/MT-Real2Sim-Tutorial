@@ -115,6 +115,26 @@ class BridgeNode:
         self.static_tf_broadcaster = tf2_ros.StaticTransformBroadcaster()
         self._publish_static_tfs()
 
+        # 点云着色: 从彩色 PCD 构建的体素色表 (x/y/z -> RGB), 与 ROS2 桥逻辑一致
+        self._lut_keys = None
+        self._lut_colors = None
+        self._lut_voxel = 0.0
+        lut_path = str(rospy.get_param("~color_lut_path", "")).strip()
+        if lut_path and os.path.isfile(lut_path):
+            data = np.load(lut_path)
+            self._lut_keys = data['keys'].astype(np.int64)
+            self._lut_colors = data['colors'].astype(np.float32)
+            gamma = float(rospy.get_param("~lut_gamma", 1.0))
+            if gamma > 0 and abs(gamma - 1.0) > 1e-6:
+                self._lut_colors = 255.0 * np.power(self._lut_colors / 255.0, gamma)
+            self._lut_colors = np.clip(self._lut_colors, 0, 255).astype(np.uint8)
+            self._lut_voxel = float(data['voxel'])
+            rospy.loginfo(
+                f"[sim_bridge] color LUT: {len(self._lut_keys)} voxels "
+                f"(voxel={self._lut_voxel}, gamma={gamma}) from {lut_path}")
+        elif lut_path:
+            rospy.logwarn(f"[sim_bridge] color LUT not found: {lut_path}")
+
         # Subscriber
         rospy.Subscriber("/cmd_vel", Twist, self.cmd_vel_callback)
         rospy.Subscriber("/sim_reset", Empty, self.reset_callback)
@@ -422,12 +442,43 @@ class BridgeNode:
                     header.stamp, child, self.odom_frame)
         self._last_cloud_stamp = stamp
 
-        fields = [
-            PointField("x", 0, PointField.FLOAT32, 1),
-            PointField("y", 4, PointField.FLOAT32, 1),
-            PointField("z", 8, PointField.FLOAT32, 1),
-        ]
-        msg = pc2.create_cloud(header, fields, xyz.tolist())
+        if self._lut_keys is not None and self._lut_voxel > 0:
+            arr = np.asarray(xyz, dtype=np.float32).reshape(-1, 3)
+            cols = np.full((len(arr), 3), 180, dtype=np.uint8)  # 色表未命中: 中性灰
+            q = np.floor(arr / self._lut_voxel).astype(np.int64) + (1 << 20)
+            keys = q[:, 0] | (q[:, 1] << 21) | (q[:, 2] << 42)
+            pos = np.clip(np.searchsorted(self._lut_keys, keys), 0, len(self._lut_keys) - 1)
+            hit = self._lut_keys[pos] == keys
+            cols[hit] = self._lut_colors[pos[hit]]
+            packed = ((cols[:, 0].astype(np.uint32) << 16)
+                      | (cols[:, 1].astype(np.uint32) << 8)
+                      | cols[:, 2].astype(np.uint32))
+            # Single float32 rgb field, identical layout to the real Odin cloud.
+            data = np.empty((len(arr), 4), dtype=np.float32)
+            data[:, :3] = arr
+            data[:, 3] = packed.view(np.float32)
+            msg = PointCloud2()
+            msg.header = header
+            msg.height = 1
+            msg.width = int(len(arr))
+            msg.fields = [
+                PointField("x", 0, PointField.FLOAT32, 1),
+                PointField("y", 4, PointField.FLOAT32, 1),
+                PointField("z", 8, PointField.FLOAT32, 1),
+                PointField("rgb", 12, PointField.FLOAT32, 1),
+            ]
+            msg.is_bigendian = False
+            msg.point_step = 16
+            msg.row_step = 16 * msg.width
+            msg.is_dense = True
+            msg.data = np.ascontiguousarray(data).tobytes()
+        else:
+            fields = [
+                PointField("x", 0, PointField.FLOAT32, 1),
+                PointField("y", 4, PointField.FLOAT32, 1),
+                PointField("z", 8, PointField.FLOAT32, 1),
+            ]
+            msg = pc2.create_cloud(header, fields, xyz.tolist())
         self.pc_pub.publish(msg)
         if self.odin_cloud_pub is not None:
             self.odin_cloud_pub.publish(msg)

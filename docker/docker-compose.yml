@@ -135,6 +135,8 @@ services:
     volumes:
       - ../ros1_ws/src:/catkin_ws/src
       - ../tools:/tools:ro
+      # 点云着色 LUT (color_lut_path 指向 /integrations/ons2/color_luts/*.npz)
+      - ../integrations:/integrations:ro
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
       - ${HOME}/.Xauthority:/root/.Xauthority:ro
 

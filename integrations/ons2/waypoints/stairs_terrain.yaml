@@ -1,0 +1,4 @@
+waypoints:
+  - {name: "floor1", x: 18.05, y: -3.95, z: -4.6585, yaw: 3.14, dwell_sec: 2.0}
+  - {name: "floor2", x: 0.95, y: -4.75, z: -0.2081, yaw: 3.14, dwell_sec: 2.0}
+  - {name: "floor1_return", x: 18.05, y: -3.95, z: -4.6585, yaw: 0.0, dwell_sec: 2.0}

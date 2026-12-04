@@ -2,9 +2,17 @@ English | [简体中文](README.zh-CN.md)
 
 # Isaac Navigation Sim
 
+<p align="center">
+  <img src="asset/display/mt_r2st_logo.jpg" alt="Isaac Navigation Sim logo" height="80">
+</p>
+
+<p align="center">
+  <img src="asset/display/mt_r2s.gif" alt="Isaac Navigation Sim — simulation demo" width="100%">
+</p>
+
 An Isaac Sim 5.1 simulation ↔ ROS1 Noetic unified navigation algorithm framework. It supports three robot types for simulation testing and real-robot deployment validation of navigation algorithms.
 
-> **Which branch should I use?** Use **`master`** — it always holds the released, verified simulation stack. **`v2` is our active development branch** and may contain unreleased changes; pull it only if you are contributing.
+> **Which branch should I use?** Use **`master`** — it always holds the released, verified simulation stack. **`v2` is our active development branch** may contain unreleased changes; pull it only if you are contributing.
 
 ## Features
 
@@ -59,21 +67,40 @@ Real robot: odin_driver replaces sim_bridge; nav_algo unchanged
 ### Launch
 
 ```bash
-# 1. Default launch (kinematic_car)
+# Default: Unitree Go2 in the park scene (keyboard teleop)
 ./start.sh
 
-# 2. Launch the Spot robot
+# Other robots (same teleop mode)
+./start.sh --robot kinematic_car
 ./start.sh --robot spot
+./start.sh --robot robomaster     # RoboMaster + rm inspection scene
 
-# 3. Launch the Go2 robot
-./start.sh --robot go2
-
-# 4. Specify the scene directory
+# Custom scene directory (USDZ assets)
 ./start.sh --scene /path/to/dataset
 
-# 5. Stop
+# ONS2 autonomous navigation (ROS2)
+./start.sh --robot go2 --runtime ros2 --stack ons2 --map office_0923_sim
+
+# Stop everything
 ./start.sh --stop
 ```
+
+### Teleop
+
+The default (non-ONS2) launch finishes with the keyboard teleop in the foreground:
+
+- `W/S` forward/backward, `Q/E` turn, `Space` emergency stop
+- **Hold a key to move; releasing it stops the robot automatically after ~0.35 s**
+- Default speeds: 0.5 m/s linear, 0.8 rad/s angular (edit `start.sh`, or pass
+  `_linear_speed:=... _angular_speed:=...` to the teleop command)
+- Tip: run it under `tmux`, then attach later to drive (`Ctrl+B` then `D` detaches)
+
+### RoboMaster model & RM scene
+
+`./start.sh --robot robomaster` uses the vendored model and scene config under
+[`assets/rm/`](assets/rm/README.md). Copy the model (in repo) and the rm scan (large,
+distributed separately) into your `DATASET_DIR` first — see that README for the
+download channel, SHA-256 and licensing notes.
 
 ### First launch
 
@@ -92,8 +119,10 @@ Subsequent launches take about 30-60 seconds.
 ## ONS2 navigation integration
 
 The simulator can run the ONS2 navigation stack directly through `sim_bridge` (ROS1) and `sim_bridge_ros2` (ROS2);
-topics and TF contracts are identical to the real robot. **The single source of truth for usage documentation** is in the ONS2 repository:
-[04 · Simulation](../Odin-Nav-Stack2/docs/simulation/04_simulation.zh-CN.md).
+topics and TF contracts are identical to the real robot. The full flow from Q9000 scanning and the XAI export
+through USDZ/map generation to ONS2 navigation is in
+[`docs/Use the ONS2 and simulator manual.md`](docs/Use%20the%20ONS2%20and%20simulator%20manual.md);
+the ONS2-side integration notes live in the navigation repository (`docs/simulation/04_simulation.md`).
 
 ```bash
 ./start.sh --robot go2 --runtime ros2 --stack ons2 --map office_0923_sim
@@ -112,10 +141,27 @@ and a locally built `isaac_nav_ros2` image. See the navigation repository simula
 | Type | Purpose | Characteristics |
 |------|---------|-----------------|
 | **kinematic_car** | Navigation algorithm validation | Pure kinematic model, no physics simulation, fast iteration |
+| **robomaster** | RoboMaster sentry (kinematic) | Same kinematic model, textured visual USDZ, teleop friendly |
 | **spot** | Boston Dynamics Spot | RL gait policy, physics simulation |
 | **go2** | Unitree Go2 | RL gait policy, physics simulation |
 
 **Recommendation**: for navigation algorithm development, prefer `kinematic_car`, and migrate to `spot` or `go2` after debugging is complete.
+
+## Camera views
+
+The viewport camera and the Odin sensor camera are **decoupled**:
+
+- **view_cam** (auto-created, e.g. `/World/Quadruped/base/view_cam`): a third-person camera rigidly attached to
+  the robot body; it is selected as the active viewport camera on startup and is meant for filming/demo shots.
+- **camera1** (sensor): the head-mounted Odin camera. Its stream drives `/odin1/image/compressed`, the depth
+  topic and LiDAR colorization. **Do not move it from the viewport** — selecting `camera1` in the viewport
+  camera menu and orbiting moves the sensor itself and changes those topics.
+
+Switch cameras from the viewport camera menu (top-left of the viewport): keep `view_cam` for follow/demo
+shots, or pick `Perspective` for a free orbit camera. Leave `camera1` untouched.
+
+Depth stream (Go2 ONS2 scene config): `/odin1/depth` (`sensor_msgs/Image`, `16UC1`, millimeters) and
+`/odin1/depth/camera_info`, both bound to the head camera.
 
 ## ROS1 interface
 

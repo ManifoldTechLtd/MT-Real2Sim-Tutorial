@@ -173,6 +173,9 @@ class KinematicVehicle:
         visual_offset=(0.0, 0.0, 0.0),
         visual_scale: float = 1.0,
         ignore_lateral: bool = True,
+        wheel_spin: bool = False,
+        wheel_links=None,
+        wheel_radius: float = 0.076,
     ):
         self._prim_path = prim_path
         self._name = name
@@ -206,6 +209,10 @@ class KinematicVehicle:
         self._visual_offset = np.asarray(visual_offset, dtype=np.float64)
         self._visual_scale = float(visual_scale)
         self._ignore_lateral = bool(ignore_lateral)
+        self._wheel_spin = bool(wheel_spin)
+        self._wheel_links = list(wheel_links or [])
+        self._wheel_radius = float(wheel_radius)
+        self._wheel_state = []  # [rotateY op, 车体系横向偏移 y, 当前角度]
         # overlap_box 回调闭包用的 hit flag
         self._overlap_hit_flag = False
 
@@ -299,6 +306,31 @@ class KinematicVehicle:
                     UsdGeom.Mesh(_prim).CreateDoubleSidedAttr(True)
             print(f"[KINEMATIC] visual model: {self._visual_usd} "
                   f"offset={self._visual_offset.tolist()} scale={self._visual_scale}")
+            if self._wheel_spin and self._wheel_links:
+                for wname in self._wheel_links:
+                    prim = self._stage.GetPrimAtPath(f"{_vroot}/{wname}")
+                    if not prim or not prim.IsValid():
+                        print(f"[KINEMATIC WARN] wheel prim not found: {wname}")
+                        continue
+                    xf = UsdGeom.Xformable(prim)
+                    if xf is None:
+                        print(f"[KINEMATIC WARN] wheel prim not Xformable: {wname}")
+                        continue
+                    ops = xf.GetOrderedXformOps()
+                    rot = next((o for o in ops
+                                if o.GetOpType() == UsdGeom.XformOp.TypeRotateY), None)
+                    if rot is None:
+                        rot = xf.AddRotateYOp()
+                    y_off = 0.0
+                    for o in ops:
+                        if o.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                            tv = o.Get()
+                            if tv is not None:
+                                y_off = float(tv[1])
+                            break
+                    self._wheel_state.append([rot, y_off, 0.0])
+                print(f"[KINEMATIC] wheel spin: {len(self._wheel_state)} wheels "
+                      f"(r={self._wheel_radius:.3f}m)")
         else:
             # 车体可视化 Cube — chassis 在 base_link 几何中心, size = 1m^3, 通过 scale 缩到目标尺寸
             cube = UsdGeom.Cube.Define(self._stage, self._visual_path)
@@ -368,6 +400,14 @@ class KinematicVehicle:
         vx = float(cmd[0])
         vy = 0.0 if self._ignore_lateral else float(cmd[1])
         wz = float(cmd[2])
+
+        # 车轮滚动 (差速近似): 轮速 = vx - wz*y_轮; 绕 +Y 负向旋转 (ω = -v/r)
+        if self._wheel_state and dt > 0.0:
+            r = max(self._wheel_radius, 1e-6)
+            for st in self._wheel_state:
+                v_wheel = vx - wz * st[1]
+                st[2] = (st[2] - v_wheel * dt / r) % (2.0 * math.pi)
+                st[0].Set(math.degrees(st[2]))
 
         # 0) GUI 拖动同步: 检测 USD translate 是否被用户在 Stage 里手动拖了 (偏差 >1cm).
         # 拖动时**忽略 USD 上的 z** (用户鼠标几乎不可能精确放到地面), 用新 xy 从高空 raycast

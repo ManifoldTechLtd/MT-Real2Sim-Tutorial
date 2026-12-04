@@ -21,19 +21,23 @@
 ```bash
 # second floor hall
 python3 tools/build_color_lut.py \
-  --pcd /path/to/inspectionMap/5min2楼大厅/3dgs-pointcloud-1123-1737.pcd \
+  --pcd <SCENE_ROOT>/5min2楼大厅/3dgs-pointcloud-1123-1737.pcd \
   --out integrations/ons2/color_luts/floor2_hall_ground_sim.npz \
   --voxel 0.1 --stride 2 --max-points 25000000 --translation 0 0 1.35
 
 # park inspection
 python3 tools/build_color_lut.py \
-  --pcd /path/to/inspectionMap/园区巡检导航地图/q9000-点云.pcd \
+  --pcd <SCENE_ROOT>/园区巡检导航地图/q9000-点云.pcd \
   --out integrations/ons2/color_luts/park_inspection_sim.npz \
   --voxel 0.1 --stride 17 --max-points 16000000 --translation 0 88.919562 0.531
 ```
 
 `start.sh --stack ons2` passes
 `color_lut_path:=/integrations/ons2/color_luts/<MAP_NAME>.npz` to the bridge.
+Classic ROS1 mode (`start.sh --robot ...`, non-ons2) auto-derives
+`<scene>_sim.npz` from the robot config name (e.g. `go2_park_inspection.yaml` ->
+`park_inspection_sim.npz`) and passes it to the ROS1 `sim_bridge`; ROS1 coloring
+is LUT-only (static color table, no camera projection yet).
 If the file is missing the bridge publishes uncolored clouds (or camera-colored
 clouds when `camera_color: true` and an image is available). Camera coloring is
 enabled by `camera_color: true` in `ros2_ws/src/sim_bridge_ros2/config/go2_sim.yaml`;

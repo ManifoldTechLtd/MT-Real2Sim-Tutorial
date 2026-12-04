@@ -50,6 +50,7 @@ ROBOT_TYPE=""
 SCENE_PATH=""
 RUNTIME=""
 STACK="none"
+NO_TELEOP=0
 MAP_NAME="office_0923_sim"
 ONS2_ROOT="${ONS2_ROOT:-$PROJECT_DIR/../Odin-Nav-Stack2}"
 ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-77}"
@@ -84,6 +85,10 @@ while [[ $# -gt 0 ]]; do
             DATASET_DIR="$2"
             shift 2
             ;;
+        --no-teleop)
+            NO_TELEOP=1
+            shift
+            ;;
         -h|--help)
             echo "Isaac Navigation Sim - 一键启动脚本"
             echo ""
@@ -96,6 +101,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --runtime <r>     ros1 | ros2（--stack ons2 时必填）"
             echo "  --stack <s>       none | ons2（默认 none，保持原有流程）"
             echo "  --map <name>      ONS2 地图名（默认 office_0923_sim）"
+            echo "  --no-teleop       只启动仿真与 ROS 栈, 不启动内置键盘遥控"
             echo "  --ons2-root <p>   ONS2 仓库路径（默认 ../Odin-Nav-Stack2）"
             echo "  --stop            停止所有容器"
             echo "  -h, --help        显示此帮助"
@@ -437,9 +443,20 @@ TF_PROFILE=odin1
 if [ "$ROBOT_TYPE" = "go2" ]; then
     TF_PROFILE=odin1_go2
 fi
+
+# 点云着色: 按场景配置名匹配 integrations/ons2/color_luts/<scene>_sim.npz
+SIM_SCENE="$(basename "$SIM_CONFIG" .yaml)"
+SIM_SCENE="${SIM_SCENE#go2_}"
+SIM_SCENE="${SIM_SCENE#robomaster_}"
+LUT_ARG=""
+if [ -f "$PROJECT_DIR/integrations/ons2/color_luts/${SIM_SCENE}_sim.npz" ]; then
+    LUT_ARG="color_lut_path:=/integrations/ons2/color_luts/${SIM_SCENE}_sim.npz lut_gamma:=0.5"
+    info "点云着色 LUT: ${SIM_SCENE}_sim.npz"
+fi
+
 info "启动 sim_bridge (tf_profile=$TF_PROFILE, 日志: $LOG_DIR/bridge.log)..."
 docker exec -d "$ROS_CONTAINER" bash -c \
-    "source /catkin_ws/devel/setup.bash; roslaunch sim_bridge bridge.launch tf_profile:=$TF_PROFILE --wait >/tmp/bridge.log 2>&1"
+    "source /catkin_ws/devel/setup.bash; roslaunch sim_bridge bridge.launch tf_profile:=$TF_PROFILE $LUT_ARG --wait >/tmp/bridge.log 2>&1"
 sleep 3
 docker cp "$ROS_CONTAINER":/tmp/roscore.log "$LOG_DIR/roscore.log" 2>/dev/null || true
 docker cp "$ROS_CONTAINER":/tmp/bridge.log  "$LOG_DIR/bridge.log"  2>/dev/null || true
@@ -475,6 +492,12 @@ echo ""
 echo "  确保此终端有键盘焦点!"
 echo "============================================"
 echo ""
+
+if [ "$NO_TELEOP" = "1" ]; then
+    echo "  已在 --no-teleop 模式启动. 在任意终端运行遥控:"
+    echo "  docker exec -it $ROS_CONTAINER bash -lc 'source /catkin_ws/devel/setup.bash && rosrun nav_demo teleop_keyboard.py _linear_speed:=0.5 _lateral_speed:=0.0 _angular_speed:=0.8'"
+    while true; do sleep 5; done
+fi
 
 # 启动 teleop (前台, Ctrl+C 触发清理)
 docker exec -it "$ROS_CONTAINER" bash -c \

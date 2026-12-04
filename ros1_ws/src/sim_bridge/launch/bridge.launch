@@ -4,6 +4,9 @@
   <arg name="tcp_port" default="9090"/>
   <arg name="tf_profile" default="odin1"/>
   <arg name="frame_layout" default="legacy"/>
+  <!-- 点云着色: 彩色 PCD 体素色表 (与 ROS2 桥 color_lut_path/lut_gamma 对齐) -->
+  <arg name="color_lut_path" default=""/>
+  <arg name="lut_gamma" default="0.5"/>
   <!-- Set before starting consumers; Isaac and the bridge must use the same clock. -->
   <param name="/use_sim_time" value="true"/>
 
@@ -11,6 +14,8 @@
     <param name="tcp_host" value="$(arg tcp_host)"/>
     <param name="tcp_port" value="$(arg tcp_port)"/>
     <param name="reconnect_interval" value="2.0"/>
+    <param name="color_lut_path" value="$(arg color_lut_path)"/>
+    <param name="lut_gamma" value="$(arg lut_gamma)"/>
     <rosparam command="load" file="$(find sim_bridge)/config/tf_$(arg tf_profile).yaml"/>
   </node>
 </launch>
