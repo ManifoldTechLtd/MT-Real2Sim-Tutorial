@@ -138,7 +138,7 @@ if [ -z "$SIM_CONFIG" ]; then
     elif [ "$ROBOT_TYPE" = "robomaster" ]; then
         SIM_CONFIG="r2s2r/configs/robomaster.yaml"
     elif [ "$ROBOT_TYPE" = "go2" ]; then
-        SIM_CONFIG="r2s2r/configs/go2_park_inspection.yaml"   # 默认场地: 园区
+        SIM_CONFIG="r2s2r/configs/go2_park_inspection.yaml"   # 默认场景: 公园巡检
     else
         SIM_CONFIG="r2s2r/configs/config.yaml"
     fi

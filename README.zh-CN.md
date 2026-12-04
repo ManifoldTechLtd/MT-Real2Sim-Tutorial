@@ -67,7 +67,7 @@ Isaac Sim 5.1 仿真 ↔ ROS1 Noetic 统一导航算法框架。支持四类机�
 ### 启动
 
 ```bash
-# 默认：Unitree Go2 + 园区场地（键盘遥控模式）
+# 默认：Unitree Go2 + 公园巡检场景（键盘遥控模式）
 ./start.sh
 
 # 其他机型（同样的遥控模式）
@@ -349,7 +349,7 @@ RM 场地为在公开赛场采集的**非官方重建资产**，与 DJI / RoboMa
 视觉识别标签（装甲板/能量机关图案）与 Logo 的权利归赛事主办方——详见 `DATA_LICENSE.md`
 中的第三方权利声明。
 
-基于 tunnel-inspection-v2 和 MT-Real2Sim-Tutorial 融合。
+基于 MT-Real2Sim-Tutorial 与自研仿真栈融合。
 
 
 ## Simulation updates

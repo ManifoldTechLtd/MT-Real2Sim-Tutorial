@@ -13,23 +13,23 @@
 
 > The LUT is offline source-PCD coloring, not camera fusion. PCD `TYPE F`
 > stores packed RGB bits in float32 fields: reinterpret as uint32, never
-> numerically cast the float values. Both floor2 and park exports contain
+> numerically cast the float values. Both bundled exports contain
 > usable colors. Apply the same scene translation when building each table;
 > unmatched returns are neutral gray. `build_color_lut.py` rejects genuinely
 > all-zero tables.
 
 ```bash
-# second floor hall
+# scene A
 python3 tools/build_color_lut.py \
-  --pcd <SCENE_ROOT>/5min2楼大厅/3dgs-pointcloud-1123-1737.pcd \
+  --pcd <SCENE_ROOT>/<your_scene>/3dgs-pointcloud.pcd \
   --out integrations/ons2/color_luts/floor2_hall_ground_sim.npz \
   --voxel 0.1 --stride 2 --max-points 25000000 --translation 0 0 1.35
 
-# park inspection
+# scene B
 python3 tools/build_color_lut.py \
-  --pcd <SCENE_ROOT>/园区巡检导航地图/q9000-点云.pcd \
+  --pcd <SCENE_ROOT>/<your_scene>/cloud.pcd \
   --out integrations/ons2/color_luts/park_inspection_sim.npz \
-  --voxel 0.1 --stride 17 --max-points 16000000 --translation 0 88.919562 0.531
+  --voxel 0.1 --stride 17 --max-points 16000000 --translation 0 0 1.35
 ```
 
 `start.sh --stack ons2` passes

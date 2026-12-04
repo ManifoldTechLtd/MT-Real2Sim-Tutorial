@@ -363,7 +363,7 @@ is not affiliated with DJI / RoboMaster; venue prop designs, visual tags (armor 
 energy-mechanism patterns) and logos remain the property of the organizer — see the
 disclaimer in `DATA_LICENSE.md`.
 
-Based on a fusion of tunnel-inspection-v2 and MT-Real2Sim-Tutorial.
+Based on MT-Real2Sim-Tutorial and our own simulation stack.
 
 
 ## Simulation updates
