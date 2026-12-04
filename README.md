@@ -10,13 +10,13 @@ English | [简体中文](README.zh-CN.md)
   <img src="asset/display/mt_r2s.gif" alt="Isaac Navigation Sim — simulation demo" width="100%">
 </p>
 
-An Isaac Sim 5.1 simulation ↔ ROS1 Noetic unified navigation algorithm framework. It supports three robot types for simulation testing and real-robot deployment validation of navigation algorithms.
+An Isaac Sim 5.1 simulation ↔ ROS1 Noetic unified navigation algorithm framework. It supports four robot types (kinematic_car, Spot, Go2 and the RoboMaster sentry car) for simulation testing and real-robot deployment validation of navigation algorithms.
 
 > **Which branch should I use?** Use **`master`** — it always holds the released, verified simulation stack. **`v2` is our active development branch** and may contain unreleased changes; pull it only if you are contributing.
 
 ## Features
 
-- **Three robot types**: kinematic_car (kinematic tracked vehicle), Spot, Go2
+- **Four robot types**: kinematic_car (kinematic tracked vehicle), Spot, Go2, RoboMaster (RM sentry car, textured model with rolling wheels)
 - **One-command launch**: `./start.sh` starts the Isaac Sim + ROS1 dual-container stack automatically
 - **Zero-code switching**: switch robot types via command-line flags or configuration files
 - **Simulation to real robot**: simulation and real robot use the same ROS1 interface, so navigation algorithms deploy without modification
@@ -194,15 +194,30 @@ shots, or pick `Perspective` for a free orbit camera. Leave `camera1` untouched.
 Depth stream (Go2 ONS2 scene config): `/odin1/depth` (`sensor_msgs/Image`, `16UC1`, millimeters) and
 `/odin1/depth/camera_info`, both bound to the head camera.
 
-## ROS1 interface
+## ROS interface (ROS1 & ROS2)
+
+Both runtimes are supported and speak the **same topic / TF contract**, so navigation
+code runs unmodified on either:
+
+- **ROS1** (default classic mode): `./start.sh` brings up Isaac Sim + `isaac_nav_ros1`
+  (`roscore`, `sim_bridge`, keyboard teleop).
+- **ROS2**: `./start.sh --robot go2 --runtime ros2 --stack ons2 --map <map>` brings up
+  `isaac_nav_ros2` with `sim_bridge_ros2` (`ROS_DOMAIN_ID` defaults to 77) and the ONS2 stack.
 
 | Topic | Message type | Description |
 |-------|--------------|-------------|
-| `/state_estimation` | `nav_msgs/Odometry` | Robot pose + velocity (frame: map) |
-| `/registered_scan` | `sensor_msgs/PointCloud2` | LiDAR point cloud in the world frame |
-| `/camera/image` | `sensor_msgs/Image` | Camera image (JPEG compressed) |
-| TF: `map → base_link → sensor` | `tf/tfMessage` | Coordinate transforms |
-| `/cmd_vel` | `geometry_msgs/Twist` | Velocity command (linear.x/y + angular.z) |
+| `/odin1/odometry` | `nav_msgs/Odometry` | Sensor pose (`odom→imu`), used by ONS2 |
+| `/odin1/cloud_slam` | `sensor_msgs/PointCloud2` | World-frame cloud (`rgb` field colored via LUT) |
+| `/odin1/image/compressed` | `sensor_msgs/CompressedImage` | Camera JPEG |
+| `/odin1/depth` + `/odin1/depth/camera_info` | `sensor_msgs/Image` (16UC1, mm) / `CameraInfo` | Depth from depth-enabled scenes |
+| `/clock` | `rosgraph_msgs/Clock` | Simulation clock (use `use_sim_time:=true`) |
+| `/state_estimation`, `/registered_scan`, `/camera/image/compressed`, `/imu/data` | legacy aliases | Same data, kept for older demos |
+| `/cmd_vel` | `geometry_msgs/Twist` | Velocity command (sole control input) |
+| `/sim_reset` | `std_msgs/Empty` | Reset the robot to the configured spawn |
+
+TF: `map→odom→base_link→sensor` (legacy layout) or `map→odom→imu` (`odin` layout) — the
+full contract, including TF ownership and clock rules, is in
+[`docs/simulation-interface.md`](docs/simulation-interface.md).
 
 ## Project structure
 
@@ -332,6 +347,21 @@ source /catkin_ws/devel/setup.bash
 ```
 
 ## License
+
+Two-track licensing keeps the code reusable while the scanned competition assets stay
+non-commercial:
+
+- **Code & configuration**: **Apache-2.0** — see [`LICENSE`](LICENSE).
+- **Scanned / reconstructed assets** (3DGS scans, scanned USDZ scenes, collision meshes,
+  the RoboMaster venue and robot visual assets): **CC BY-NC-SA 4.0** — see
+  [`DATA_LICENSE.md`](DATA_LICENSE.md). Other RM teams and university labs may use them
+  free of charge for algorithm training and simulation testing; commercial use is not
+  permitted, and derivatives must keep the same license.
+
+The RM venue is an unofficial reconstruction collected at a publicly accessible site and
+is not affiliated with DJI / RoboMaster; venue prop designs, visual tags (armor plates,
+energy-mechanism patterns) and logos remain the property of the organizer — see the
+disclaimer in `DATA_LICENSE.md`.
 
 Based on a fusion of tunnel-inspection-v2 and MT-Real2Sim-Tutorial.
 

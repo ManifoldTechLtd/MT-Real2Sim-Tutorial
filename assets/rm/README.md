@@ -1,7 +1,8 @@
 # RoboMaster 模型与 RM 巡检场景资产
 
-本目录是 RoboMaster 差速车与 **rm 巡检场地**（inspectionMap/rm）仿真所需资产的唯一入仓副本，
-供内部 GitLab 使用；后续开源到 GitHub 时按本 README 的说明分发。
+本目录说明 RoboMaster 差速车与 **rm 巡检场地**（inspectionMap/rm）仿真所需资产：
+模型与场地扫描按 Release 附件分发（不入 git 历史），配置/地图/航点在 `integrations/ons2/` 入仓。
+资产许可为 **CC BY-NC-SA 4.0**（见仓库根目录 [`DATA_LICENSE.md`](../../DATA_LICENSE.md)）。
 
 ## 目录内容
 
@@ -10,17 +11,19 @@
 | `model/robomaster_visual.usdz` | pb2025 RoboMaster 哨兵视觉模型（DAE→USDZ，含装甲板号码贴图） | 51 MB | 由 `tools/urdf_to_usdz.py` 从 pb2025 SDF 转换（支持 `relative_to` 位姿图） |
 | `scene/inspection_rm_meta.json` | 场景元数据（地图分辨率、楼层高度、出生点） | 1 KB | 与 `integrations/ons2/maps/inspection_rm_sim.*` 配套 |
 
-## RM 场地扫描（大资产，不入 git）
+## 大文件分发（Release 附件，不入 git）
 
-| 文件 | 说明 |
-|---|---|
-| `inspection_rm_v2.usdz` | rm 巡检场地 3DGS + 碰撞网格，**711 MB**，单文件超出 GitHub 限制（100 MB），不入 git |
-| SHA-256 | `af38697697b89afeae0808b91d726b84695e792027b023e49654a7f77d1c2672` |
+| 文件 | 大小 | SHA-256 |
+|---|---|---|
+| `robomaster_visual.usdz`（机器人视觉模型） | 51 MB | `f4915246eaa82ff936ea04c7aa619682babcee41c169af69bf95c1d7ddf51852` |
+| `inspection_rm_v2.usdz`（场地 3DGS + 碰撞网格） | 711 MB | `af38697697b89afeae0808b91d726b84695e792027b023e49654a7f77d1c2672` |
 
 分发方式（按优先级）：
-1. **GitLab Releases / GitHub Releases 附件**（推荐，免 LFS 配额）
-2. Git LFS（需仓库开启 LFS；GitHub LFS 有存储/流量配额）
-3. 内部网盘 / 扫描原始数据重新导出（`docs/Use the ONS2 and simulator manual.md` 第 4-5 步）
+1. **GitLab Releases / GitHub Releases 附件**（当前采用；免 LFS 配额，克隆仓库无需大文件）
+2. Git LFS（**评估结论：不采用**——711 MB 的场地扫描超出常规 LFS 存储/流量配额，
+   且会让克隆依赖 LFS 凭据；如你的 fork 更偏好 LFS，可自行执行
+   `git lfs track "assets/rm/model/*.usdz"` 并提交对应文件）
+3. 扫描原始数据重新导出（`docs/Use the ONS2 and simulator manual.md` 第 4-5 步）
 
 ## 重新生成视觉模型
 
@@ -52,14 +55,12 @@ PYTHONPATH=.pydeps-scene python3 tools/urdf_to_usdz.py \
 ## 本地部署（使用前必做）
 
 ```bash
-# 模型（入仓，可直接用）
+# 从 Release 附件下载两个 USDZ 后：
 export DATASET_DIR=<你的数据集目录>
-cp assets/rm/model/robomaster_visual.usdz "$DATASET_DIR/"
+cp robomaster_visual.usdz inspection_rm_v2.usdz "$DATASET_DIR/"
 
-# 场景扫描（从 Release/网盘获取后）
-cp inspection_rm_v2.usdz "$DATASET_DIR/"
-# 校验（可选）
-sha256sum "$DATASET_DIR/inspection_rm_v2.usdz"
+# 校验（可选，对照上表 SHA-256）
+sha256sum "$DATASET_DIR/robomaster_visual.usdz" "$DATASET_DIR/inspection_rm_v2.usdz"
 ```
 
 ## 启动 RM 车 + RM 场地（遥控）
@@ -70,10 +71,14 @@ sha256sum "$DATASET_DIR/inspection_rm_v2.usdz"
 # 运行在 tmux 会话中可随时 attach 按键（Ctrl+B 再按 D 退出会话）
 ```
 
-## 开源注意事项
+## 许可与第三方权利
 
-- **模型许可**：RoboMaster 官方 URDF/贴图的使用与再分发需取得授权后再公开到 GitHub；
-  提交前由项目负责人确认。
-- **场景许可**：inspection_rm 为内部扫描场地，公开前同需确认。
-- GitHub 侧建议把 711 MB 扫描放到 **Release 附件**，README 给出下载链接与 SHA-256；
-  其余（模型 51 MB + 配置/地图/航点）直接入仓即可满足 100 MB 单文件限制。
+- **代码与配置**（含 `tools/urdf_to_usdz.py`、`robomaster.yaml` 等）：Apache-2.0（仓库根目录 `LICENSE`）。
+- **资产**（机器人视觉模型、场地 3DGS/USDZ、碰撞网格、场地元数据）：**CC BY-NC-SA 4.0**
+  （署名–非商业性使用–相同方式共享）。其他 RM 战队与高校实验室可免费下载用于算法训练与
+  仿真测试，也可修改场馆光照/碰撞体；**不得用于商业售卖或商业培训**，修改后的资产发布
+  必须沿用相同协议并注明出处。完整条款见 [`DATA_LICENSE.md`](../../DATA_LICENSE.md)。
+- **非官方声明**：本数据集为参赛团队/个人基于公开赛场采集的**第三方非官方重建资产**，
+  与大疆创新（DJI）及 RoboMaster 组委会**无官方隶属关系**；赛场道具造型、视觉识别标签
+  （装甲板/能量机关图案）与 Logo 的权利归赛事主办方及其各自所有者，本项目仅将其用于
+  非商业的仿真研究用途。如有权利方异议，联系我们后会立即移除。

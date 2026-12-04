@@ -10,13 +10,13 @@
   <img src="asset/display/mt_r2s.gif" alt="Isaac Navigation Sim — 仿真演示" width="100%">
 </p>
 
-Isaac Sim 5.1 仿真 ↔ ROS1 Noetic 统一导航算法框架。支持三类机器人，用于导航算法的仿真测试和实机部署验证。
+Isaac Sim 5.1 仿真 ↔ ROS1 Noetic 统一导航算法框架。支持四类机器人（kinematic_car、Spot、Go2 与 RoboMaster 哨兵车），用于导航算法的仿真测试和实机部署验证。
 
 > **我该拉哪个分支？** 请使用 **`master`**——它始终是已发布、验证过的仿真栈；**`v2` 是开发分支**，可能包含未发布的改动，只在参与开发时才需要拉取。
 
 ## 特性
 
-- **三类机器人支持**：kinematic_car（运动学履带车）、Spot、Go2
+- **四类机器人支持**：kinematic_car（运动学履带车）、Spot、Go2、RoboMaster（RM 哨兵车，带贴图模型与滚轮）
 - **一键启动**：`./start.sh` 自动启动 Isaac Sim + ROS1 双容器
 - **零代码切换**：通过命令行参数或配置文件切换机器人类型
 - **仿真到实机**：仿真与实机使用相同的 ROS1 接口，导航算法零修改部署
@@ -186,15 +186,28 @@ ONS2 运行还需要：导航仓库的 Go2 仿真 profile/launch、按教程导�
 
 深度话题（Go2 ONS2 场景配置）：`/odin1/depth`（`sensor_msgs/Image`，16UC1，毫米）与 `/odin1/depth/camera_info`，均绑定车头相机。
 
-## ROS1 接口
+## ROS 接口（ROS1 与 ROS2）
 
-| Topic | 消息类型 | 说明 |
-|-------|---------|------|
-| `/state_estimation` | `nav_msgs/Odometry` | 机器人位姿+速度 (frame: map) |
-| `/registered_scan` | `sensor_msgs/PointCloud2` | 世界坐标系 LiDAR 点云 |
-| `/camera/image` | `sensor_msgs/Image` | 相机图像 (JPEG 压缩) |
-| TF: `map → base_link → sensor` | `tf/tfMessage` | 坐标变换 |
-| `/cmd_vel` | `geometry_msgs/Twist` | 速度指令 (linear.x/y + angular.z) |
+两种运行时都支持，且**话题 / TF 契约完全一致**，导航代码可无改动切换：
+
+- **ROS1**（默认经典模式）：`./start.sh` 启动 Isaac Sim + `isaac_nav_ros1`
+  （`roscore`、`sim_bridge`、键盘遥控）；
+- **ROS2**：`./start.sh --robot go2 --runtime ros2 --stack ons2 --map <地图>` 启动
+  `isaac_nav_ros2`（`sim_bridge_ros2`，`ROS_DOMAIN_ID` 默认 77）与 ONS2 导航栈。
+
+| 话题 | 消息类型 | 说明 |
+|------|---------|------|
+| `/odin1/odometry` | `nav_msgs/Odometry` | 传感器位姿（`odom→imu`），ONS2 使用 |
+| `/odin1/cloud_slam` | `sensor_msgs/PointCloud2` | 世界坐标系点云（`rgb` 字段经 LUT 着色） |
+| `/odin1/image/compressed` | `sensor_msgs/CompressedImage` | 相机 JPEG |
+| `/odin1/depth` + `/odin1/depth/camera_info` | `sensor_msgs/Image`（16UC1 毫米）/ `CameraInfo` | 开启深度场景下的深度图 |
+| `/clock` | `rosgraph_msgs/Clock` | 仿真时钟（配合 `use_sim_time:=true`） |
+| `/state_estimation`、`/registered_scan`、`/camera/image/compressed`、`/imu/data` | 兼容别名 | 与上面同源，供旧 demo 使用 |
+| `/cmd_vel` | `geometry_msgs/Twist` | 速度指令（唯一控制输入） |
+| `/sim_reset` | `std_msgs/Empty` | 将机器人复位到出生点 |
+
+TF：`map→odom→base_link→sensor`（legacy 布局）或 `map→odom→imu`（`odin` 布局）——
+完整契约（含 TF 归属与时钟规则）见 [`docs/simulation-interface.md`](docs/simulation-interface.md)。
 
 ## 项目结构
 
@@ -324,6 +337,17 @@ source /catkin_ws/devel/setup.bash
 ```
 
 ## 许可
+
+采用**双轨许可**：代码保持通用开源，扫描资产保持非商业：
+
+- **代码与配置**：**Apache-2.0** —— 见 [`LICENSE`](LICENSE)；
+- **扫描 / 重建资产**（3DGS 点云、扫描 USDZ 场景、碰撞体、RoboMaster 场地与机器人视觉资产）：
+  **CC BY-NC-SA 4.0** —— 见 [`DATA_LICENSE.md`](DATA_LICENSE.md)。其他 RM 战队与高校实验室
+  可免费用于算法训练与仿真测试；**不得商用**，修改后的资产发布必须沿用相同协议。
+
+RM 场地为在公开赛场采集的**非官方重建资产**，与 DJI / RoboMaster 无隶属关系；道具造型、
+视觉识别标签（装甲板/能量机关图案）与 Logo 的权利归赛事主办方——详见 `DATA_LICENSE.md`
+中的第三方权利声明。
 
 基于 tunnel-inspection-v2 和 MT-Real2Sim-Tutorial 融合。
 
