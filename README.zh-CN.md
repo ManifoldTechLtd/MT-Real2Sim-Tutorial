@@ -95,6 +95,32 @@ Isaac Sim 5.1 仿真 ↔ ROS1 Noetic 统一导航算法框架。支持三类机�
   `_linear_speed:=... _angular_speed:=...`）
 - 建议放在 `tmux` 里运行，之后随时 attach 按键驾驶（`Ctrl+B` 再按 `D` 退出会话）
 
+若想把仿真栈和遥控分到两个终端，先用 `--no-teleop` 只启动仿真栈，再在自己的终端里
+启动键盘遥控：
+
+```bash
+./start.sh --robot go2 --no-teleop   # 只启动仿真与 ROS 栈，不起内置遥控
+
+# 在你自己的终端里
+docker exec -it isaac_nav_ros1 bash -lc \
+  'source /catkin_ws/devel/setup.bash && rosrun nav_demo teleop_keyboard.py \
+     _linear_speed:=0.5 _lateral_speed:=0.0 _angular_speed:=0.8'
+```
+
+### 录制（视频与数据）
+
+```bash
+# 视频：直接抓取 Isaac Sim 窗口（Ctrl+C 结束，不受遮挡/焦点影响）
+python3 tools/record_window.py --out ~/videos/demo.mp4 --fps 10
+
+# 数据 bag：录制全部话题；ROS1 输出 .bag、ROS2 输出 .mcap（自动识别）
+bash tools/record_sim_bag.sh --name demo1 --out ~/bags
+bash tools/record_sim_bag.sh --name demo1 --duration 120   # 固定录 120 秒后自动导出
+```
+
+两者都按 `Ctrl+C` 结束；bag 脚本会镜像各话题发布者的 QoS，先写容器 `/dev/shm`，
+结束时自动导出到 `--out` 目录。
+
 ### RoboMaster 模型与 RM 场地
 
 `./start.sh --robot robomaster` 使用仓库内 [`assets/rm/`](assets/rm/README.md) 的模型与场景配置。
@@ -126,10 +152,14 @@ ONS2 侧的集成说明在导航仓库（`docs/simulation/04_simulation.md`）�
 ./start.sh --robot go2 --runtime ros2 --stack ons2 --map office_0923_sim
 ```
 
+终端 1 启动仿真栈；终端 2（可选）下发预置巡检任务：
+
+```bash
+bash integrations/ons2/waypoints/send_waypoints.sh --runtime ros2 --scene office_0923_sim
+```
+
 集成资产（地图、航点、冒烟工具）见 [`integrations/ons2/`](integrations/ons2/README.md)，
 话题/TF 契约见 [`docs/simulation-interface.md`](docs/simulation-interface.md)。
-从 Q9000 扫图、XAI 导出、USDZ/地图生成到 ONS2 导航的完整流程见
-[`docs/Use the ONS2 and simulator manual.md`](docs/Use%20the%20ONS2%20and%20simulator%20manual.md)。
 
 ONS2 运行还需要：导航仓库的 Go2 仿真 profile/launch、按教程导出的 USDZ/PGM/航点资产、
 以及本地构建的 `isaac_nav_ros2` 镜像；profile 与启动细节见导航仓库的仿真指南。

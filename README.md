@@ -12,7 +12,7 @@ English | [简体中文](README.zh-CN.md)
 
 An Isaac Sim 5.1 simulation ↔ ROS1 Noetic unified navigation algorithm framework. It supports three robot types for simulation testing and real-robot deployment validation of navigation algorithms.
 
-> **Which branch should I use?** Use **`master`** — it always holds the released, verified simulation stack. **`v2` is our active development branch** may contain unreleased changes; pull it only if you are contributing.
+> **Which branch should I use?** Use **`master`** — it always holds the released, verified simulation stack. **`v2` is our active development branch** and may contain unreleased changes; pull it only if you are contributing.
 
 ## Features
 
@@ -95,6 +95,32 @@ The default (non-ONS2) launch finishes with the keyboard teleop in the foregroun
   `_linear_speed:=... _angular_speed:=...` to the teleop command)
 - Tip: run it under `tmux`, then attach later to drive (`Ctrl+B` then `D` detaches)
 
+To keep the stack and the teleop in separate terminals, start the stack only, then
+run the keyboard teleop from your own terminal:
+
+```bash
+./start.sh --robot go2 --no-teleop   # stack only, no built-in teleop
+
+# in your own terminal
+docker exec -it isaac_nav_ros1 bash -lc \
+  'source /catkin_ws/devel/setup.bash && rosrun nav_demo teleop_keyboard.py \
+     _linear_speed:=0.5 _lateral_speed:=0.0 _angular_speed:=0.8'
+```
+
+### Recording (video & bag)
+
+```bash
+# Video: grab the Isaac Sim window (Ctrl+C stops; unaffected by occlusion/focus)
+python3 tools/record_window.py --out ~/videos/demo.mp4 --fps 10
+
+# Bag: records all topics; ROS1 -> .bag, ROS2 -> .mcap (runtime auto-detected)
+bash tools/record_sim_bag.sh --name demo1 --out ~/bags
+bash tools/record_sim_bag.sh --name demo1 --duration 120   # fixed 120 s, then export
+```
+
+Both stop on `Ctrl+C`; the bag script mirrors each publisher's QoS, writes to
+`/dev/shm` inside the container and exports the result to the `--out` directory.
+
 ### RoboMaster model & RM scene
 
 `./start.sh --robot robomaster` uses the vendored model and scene config under
@@ -128,10 +154,15 @@ the ONS2-side integration notes live in the navigation repository (`docs/simulat
 ./start.sh --robot go2 --runtime ros2 --stack ons2 --map office_0923_sim
 ```
 
+Terminal 1 starts the simulation stack; terminal 2 (optional) dispatches the preset
+inspection mission:
+
+```bash
+bash integrations/ons2/waypoints/send_waypoints.sh --runtime ros2 --scene office_0923_sim
+```
+
 Integration assets (maps, waypoints, smoke tooling) are in [`integrations/ons2/`](integrations/ons2/README.md);
 topic/TF contracts are in [`docs/simulation-interface.md`](docs/simulation-interface.md).
-The full flow from Q9000 scanning and the XAI export through USDZ/map generation to ONS2 navigation is described in
-[`docs/Use the ONS2 and simulator manual.md`](docs/Use%20the%20ONS2%20and%20simulator%20manual.md).
 
 ONS2 also requires: the Go2 simulation profile/launch from the navigation repository, the USDZ/PGM/waypoint assets exported per the tutorial,
 and a locally built `isaac_nav_ros2` image. See the navigation repository simulation guide for the profile and startup details.
