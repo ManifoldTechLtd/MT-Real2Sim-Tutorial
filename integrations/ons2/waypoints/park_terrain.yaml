@@ -1,4 +1,0 @@
-waypoints:
-  - {name: "T1", x: 1.28, y: 2.57, yaw: 0.0, dwell_sec: 2.0}
-  - {name: "T2", x: -6.80, y: 3.26, yaw: 0.0, dwell_sec: 2.0}
-  - {name: "T3", x: -9.65, y: -2.05, yaw: 0.0, dwell_sec: 2.0}
