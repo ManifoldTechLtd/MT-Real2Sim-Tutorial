@@ -22,11 +22,18 @@ English | [简体中文](README.zh-CN.md)
 
 ## What's New
 
-- **Isaac Sim 6.2 + RT2 + NuRec 3DGS**: Native 6.2 pipeline with photorealistic 3DGS rendering, invisible PhysX collision proxies (`mesh.usd`), and zero ground z-fighting.
-- **Bilingual Web Console (EN / 中文)**: One-click launch, robot/mode switching, custom spawn `(X, Y, Yaw)` via 2D map picking, batch 3DGS+mesh+PCD scene conversion, live bag/video recording with custom output folders, and interactive waypoint mission control.
-- **Odin1 Colored Point Cloud + LiDAR-Assisted Depth**: Official 6.2 `GenericModelOutput` RTX LiDAR pipeline with camera-projected RGB coloring (`/odin1/cloud_slam`), zero-GPU-overhead LiDAR depth completion (`/odin1/depth` + on-demand `/odin1/depth/color/compressed`), and FastDDS large-message transport.
-- **RoboMaster Sentry & Smooth Vehicle Dynamics**: Textured PB2025 RoboMaster model with rolling wheels, turret pedestal, and realistic acceleration/deceleration slew-rate smoothing — fully integrated with the ONS2 navigation stack.
-- **Two-Layer Gimbal `view_cam`**: World-stabilized third-person camera that tracks robot position + yaw with zero roll/pitch wobble while allowing free mouse orbit/zoom without snapping back.
+- `[2026-12-17]` `[v0.2.0]` **Isaac Sim 6.2 + RT2 + NuRec 3DGS**: 1:1 photorealistic 3DGS rendering with invisible `mesh.usd` collision and LiDAR geometry.
+- `[2026-12-17]` `[v0.2.0]` **Bilingual Web Console (EN / 中文)**: One-click launch, custom spawn `(X, Y, Yaw)`, batch scene conversion, bag/video recording, and waypoint control.
+- `[2026-12-17]` `[v0.2.0]` **RoboMaster Sentry & Smooth Vehicle Dynamics**: PB2025 visual model with smooth acceleration/deceleration and full ONS2 navigation integration.
+- `[2026-12-17]` `[v0.2.0]` **Two-Layer Gimbal**: Stabilized `view_cam` tracking position + yaw with free mouse orbit and no snap-back.
+
+---
+
+## System Architecture
+
+<p align="center"><img src="asset/display/architecture.svg" alt="MT-Real2Sim Architecture" width="100%"></p>
+
+> **Sim-to-Real**: On the physical robot, the hardware driver replaces `sim_bridge_ros2` while the entire ONS2 navigation stack remains unchanged.
 
 ---
 
@@ -52,14 +59,6 @@ English | [简体中文](README.zh-CN.md)
 | Robot Customization & Parameter Guide | [`docs/robot-customization.md`](docs/robot-customization.md) |
 | Tuning, Scene Conversion & Troubleshooting | [`docs/tuning-and-maintenance.md`](docs/tuning-and-maintenance.md) |
 | ROS Interface & Topic Contract | [`docs/simulation-interface.md`](docs/simulation-interface.md) |
-
----
-
-## System Architecture
-
-<p align="center"><img src="asset/display/architecture.svg" alt="MT-Real2Sim Architecture" width="100%"></p>
-
-> **Sim-to-Real**: On the physical robot, the hardware driver replaces `sim_bridge_ros2` while the entire ONS2 navigation stack remains unchanged.
 
 ---
 

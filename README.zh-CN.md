@@ -22,11 +22,18 @@
 
 ## What's New
 
-- **Isaac Sim 6.2 + RT2 + NuRec 3DGS 管线**：照片级 3DGS 视觉渲染搭配不可见 `mesh.usd` 物理碰撞与激光网格，1:1还原真实场景。
-- **中英文双语 Web 控制台（中文 / EN）**：一键启停、车型/模式切换、地图选点自定义启动起点 `(X, Y, Yaw)`、地图包一键批量转换、支持自定义目录的 Bag/录屏录制及航点任务控制。
-- **Odin1 彩色 3D 点云 + 深度补全闭环**：升级 6.2 官方 `GenericModelOutput` RTX LiDAR 管线，支持相机反投影彩色点云（`/odin1/cloud_slam`）、深度图（`/odin1/depth` + `/odin1/depth/color/compressed`）及优化 FastDDS 大消息零丢包传输。
-- **RoboMaster 哨兵差速车与真实车感平滑**：带滚轮与云台连接结构的 PB2025 视觉模型，内置加减速度惯性平滑，操作手感更优，并且接入ons2导航栈。
-- **两层云台跟拍相机 `view_cam`**：仅跟随机器人位置与偏航角（彻底消除行走摇晃），同时允许鼠标在视口内自由拖动、缩放、调俯仰且不回弹。
+- `[2026-12-17]` `[v0.2.0]` **Isaac Sim 6.2 + RT2 + NuRec 3DGS**：照片级 3DGS 渲染搭配不可见 `mesh.usd` 碰撞与激光网格，1:1 还原真实场景。
+- `[2026-12-17]` `[v0.2.0]` **中英文双语 Web 控制台（EN / 中文）**：一键启停、自定义启动起点 `(X, Y, Yaw)`、批量建场景、Bag/录屏录制及航点控制。
+- `[2026-12-17]` `[v0.2.0]` **RoboMaster 哨兵差速车与平滑车感**：PB2025 视觉模型搭配加减速惯性平滑，完整接入 ONS2 导航栈。
+- `[2026-12-17]` `[v0.2.0]` **两层云台视角（Two-Layer Gimbal）**：`view_cam` 仅跟随位置与偏航消除晃动，同时支持鼠标自由调视角不回弹。
+
+---
+
+## 系统架构流程图
+
+<p align="center"><img src="asset/display/architecture.svg" alt="MT-Real2Sim Architecture" width="100%"></p>
+
+> **Sim-to-Real**：真机部署时仅用真机驱动替换 `sim_bridge_ros2`，ONS2 导航算法栈零修改直接运行。
 
 ---
 
@@ -36,7 +43,7 @@
 - **Q9000 + XAI 一键构建真实场景**：使用 **留形科技（ManifoldTech）Q9000** 扫描并经 **MindCloudX AI（XAI）** 导出 `pcd`、`3dgs` 与 `mesh`，Web 控制台批量转换一键构建自己的真实仿真环境（教程见 [`docs/q9000-scanning-guide.md`](docs/q9000-scanning-guide.md)）。
 - **照片级 3DGS + 真实三维几何**：3DGS 负责逼真画面，不可见 `mesh.usd` 负责 PhysX 碰撞与 RTX LiDAR 命中，兼顾画质与感知精度。
 - **多机器人统一框架**：内置 **Unitree Go2**（MoE-CTS 强化学习策略）、**RoboMaster 差速车**、**kinematic_car**、**Spot**，共用同一套 ROS 2 话题与 TF。
-- **仿真与真机接口一致**：`/odin1/cloud_slam`、`/odin1/depth`、`/odin1/image/compressed`、`/odin1/imu`、`/odin1/odometry`、`/cmd_vel`、`/tf` 与Odin1真实传感器对齐，导航算法零改动部署。
+- **仿真与真机接口一致**：`/odin1/cloud_slam`、`/odin1/depth`、`/odin1/image/compressed`、`/odin1/imu`、`/odin1/odometry`、`/cmd_vel`、`/tf` 与 Odin1 真实传感器对齐，导航算法零改动部署。
 - **Web 控制台 + Foxglove 开箱即用**：浏览器完成启停、选点导航、批量建场景与不占内存盘的 `.mcap` / `.mp4` 录制；Foxglove（`ws://localhost:8765`）实时查看彩色点云、深度图与 RGB。
 
 ---
@@ -52,14 +59,6 @@
 | 更换机器人与车型参数手册 | [`docs/robot-customization.md`](docs/robot-customization.md) |
 | 调参、场景转换与维护排障文档 | [`docs/tuning-and-maintenance.md`](docs/tuning-and-maintenance.md) |
 | ROS 话题与接口契约 | [`docs/simulation-interface.md`](docs/simulation-interface.md) |
-
----
-
-## 系统架构流程图
-
-<p align="center"><img src="asset/display/architecture.svg" alt="MT-Real2Sim Architecture" width="100%"></p>
-
-> **Sim-to-Real**：真机部署时仅用真机驱动替换 `sim_bridge_ros2`，ONS2 导航算法栈零修改直接运行。
 
 ---
 
