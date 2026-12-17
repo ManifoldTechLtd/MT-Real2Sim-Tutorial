@@ -16,10 +16,10 @@
 # 回放:
 #   ROS2: docker exec -it isaac_nav_ros2 bash -lc '\
 #     source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && \
-#     ros2 bag play /dev/shm/bags/<name>'
+#     ros2 bag play /tmp/bags/<name>'
 #   ROS1: docker exec -it isaac_nav_ros1 bash -lc '\
 #     source /opt/ros/noetic/setup.bash && source /catkin_ws/devel/setup.bash && \
-#     rosbag play /dev/shm/bags/<name>.bag'
+#     rosbag play /tmp/bags/<name>.bag'
 #   Foxglove 也可直接打开导出的 .mcap 文件。
 
 set -uo pipefail
@@ -63,45 +63,63 @@ if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
 fi
 
 if [ "$RUNTIME" = "ros2" ]; then
-    REC="ros2 bag record -a --storage mcap -o /dev/shm/bags/${NAME} --qos-profile-overrides-path /tmp/bag_qos.yaml"
+    REC="ros2 bag record -a --storage mcap -o /tmp/bags/${NAME} --qos-profile-overrides-path /tmp/bag_qos.yaml"
     [ -n "$DURATION" ] && REC="timeout -s INT ${DURATION} ${REC}"
 
     INNER=$(cat <<EOF
 source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && \
 export ROS_DOMAIN_ID=${ROS_DOMAIN} && export LTTNG_UST_REGISTER_TIMEOUT=0 && \
-mkdir -p /dev/shm/bags && rm -rf /dev/shm/bags/${NAME} && \
-for t in \$(ros2 topic list); do
-  info=\$(ros2 topic info -v "\$t" 2>/dev/null)
-  rel=\$(printf '%s\n' "\$info" | grep -m1 'Reliability:' | awk '{print tolower(\$2)}')
-  dur=\$(printf '%s\n' "\$info" | grep -m1 'Durability:' | awk '{print tolower(\$2)}')
-  [ -z "\$rel" ] && rel=best_effort
-  [ -z "\$dur" ] && dur=volatile
-  printf '%s:\n  reliability: %s\n  durability: %s\n  history: keep_last\n  depth: 50\n' "\$t" "\$rel" "\$dur"
-done > /tmp/bag_qos.yaml && \
+if [ -f /ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml ]; then \
+  export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml; \
+fi && \
+mkdir -p /tmp/bags && rm -rf /tmp/bags/${NAME} && \
+cat > /tmp/bag_qos_gen.py <<'QOSEOF'
+import rclpy
+rclpy.init()
+n = rclpy.create_node("_bag_qos_probe")
+lines = []
+for name, _types in n.get_topic_names_and_types():
+    rel, dur = "best_effort", "volatile"
+    infos = n.get_publishers_info_by_topic(name)
+    if infos:
+        q = infos[0].qos_profile
+        rname = q.reliability.name.lower()
+        dname = q.durability.name.lower()
+        if rname in ("reliable", "best_effort"):
+            rel = rname
+        if dname in ("volatile", "transient_local"):
+            dur = dname
+    lines.append(f"{name}:\n  reliability: {rel}\n  durability: {dur}\n  history: keep_last\n  depth: 50")
+open("/tmp/bag_qos.yaml", "w").write("\n".join(lines) + "\n")
+print(f"[bag] qos probe: {len(lines)} topics")
+n.destroy_node()
+rclpy.shutdown()
+QOSEOF
+python3 /tmp/bag_qos_gen.py && \
 echo "[bag] 发现话题: \$(ros2 topic list | wc -l) 个, QoS 覆盖(镜像发布者)已生成" && \
 ${REC}
 EOF
 )
     BAG_FILE="${NAME}"
-    BAG_CHECK="test -f /dev/shm/bags/${BAG_FILE}/metadata.yaml"
-    INFO_CMD="source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && LTTNG_UST_REGISTER_TIMEOUT=0 ros2 bag info /dev/shm/bags/${BAG_FILE}"
-    PLAY_HINT="docker exec -it ${CONTAINER} bash -lc 'source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && LTTNG_UST_REGISTER_TIMEOUT=0 ros2 bag play /dev/shm/bags/${NAME}'"
+    BAG_CHECK="test -f /tmp/bags/${BAG_FILE}/metadata.yaml"
+    INFO_CMD="source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && LTTNG_UST_REGISTER_TIMEOUT=0 ros2 bag info /tmp/bags/${BAG_FILE}"
+    PLAY_HINT="docker exec -it ${CONTAINER} bash -lc 'source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && LTTNG_UST_REGISTER_TIMEOUT=0 ros2 bag play /tmp/bags/${NAME}'"
     OPEN_HINT="或直接用 Foxglove 打开 ${OUT_HOST}/${NAME}/*.mcap"
 else
-    REC="rosbag record -a -O /dev/shm/bags/${NAME}.bag"
+    REC="rosbag record -a -O /tmp/bags/${NAME}.bag"
     [ -n "$DURATION" ] && REC="timeout -s INT ${DURATION} ${REC}"
 
     INNER=$(cat <<EOF
 source /opt/ros/noetic/setup.bash && source /catkin_ws/devel/setup.bash && \
-mkdir -p /dev/shm/bags && rm -f /dev/shm/bags/${NAME}.bag && \
+mkdir -p /tmp/bags && rm -f /tmp/bags/${NAME}.bag && \
 echo "[bag] 话题: \$(rostopic list 2>/dev/null | wc -l) 个, 录制全部 (ROS1 .bag)" && \
 ${REC}
 EOF
 )
     BAG_FILE="${NAME}.bag"
-    BAG_CHECK="test -f /dev/shm/bags/${BAG_FILE}"
-    INFO_CMD="source /opt/ros/noetic/setup.bash && source /catkin_ws/devel/setup.bash && rosbag info /dev/shm/bags/${BAG_FILE}"
-    PLAY_HINT="docker exec -it ${CONTAINER} bash -lc 'source /opt/ros/noetic/setup.bash && source /catkin_ws/devel/setup.bash && rosbag play /dev/shm/bags/${NAME}.bag'"
+    BAG_CHECK="test -f /tmp/bags/${BAG_FILE}"
+    INFO_CMD="source /opt/ros/noetic/setup.bash && source /catkin_ws/devel/setup.bash && rosbag info /tmp/bags/${BAG_FILE}"
+    PLAY_HINT="docker exec -it ${CONTAINER} bash -lc 'source /opt/ros/noetic/setup.bash && source /catkin_ws/devel/setup.bash && rosbag play /tmp/bags/${NAME}.bag'"
     OPEN_HINT="或直接用 Foxglove 打开 ${OUT_HOST}/${NAME}.bag"
 fi
 
@@ -119,19 +137,15 @@ if ! docker exec "$CONTAINER" bash -c "$BAG_CHECK"; then
     echo "[bag] 未生成 bag (record 退出码 ${RC}), 请检查上方输出"; exit 1
 fi
 
-# /dev/shm 是 tmpfs, docker daemon 看不到, docker cp 会报 Could not find the file;
-# 先在容器内转存到 /tmp (容器根文件系统), 再导出到宿主机
-STAGE=/tmp/bag_export
-if ! docker exec "$CONTAINER" bash -c \
-    "rm -rf ${STAGE} && mkdir -p ${STAGE} && cp -a /dev/shm/bags/${BAG_FILE} ${STAGE}/"; then
-    echo "[bag] 容器内转存 /dev/shm -> ${STAGE} 失败"; exit 1
-fi
+# /tmp/bags 在容器根文件系统上, docker cp 可直接读取 (无需 /dev/shm 转存)
 mkdir -p "$OUT_HOST"
-if ! docker cp "${CONTAINER}:${STAGE}/${BAG_FILE}" "${OUT_HOST}/"; then
+if ! docker cp "${CONTAINER}:/tmp/bags/${BAG_FILE}" "${OUT_HOST}/"; then
     echo "[bag] docker cp 导出失败"; exit 1
 fi
 echo "[bag] 已导出: ${OUT_HOST}/${BAG_FILE}"
 docker exec "$CONTAINER" bash -lc "$INFO_CMD" 2>/dev/null | head -20
 du -sh "${OUT_HOST}/${BAG_FILE}" 2>/dev/null
+docker exec "$CONTAINER" bash -c "rm -rf /tmp/bags/${BAG_FILE}" && \
+    echo "[bag] 已清理容器内 /tmp/bags/${BAG_FILE}"
 echo "[bag] 完成。回放: ${PLAY_HINT}"
 echo "[bag] ${OPEN_HINT}"

@@ -138,7 +138,7 @@ if [ -z "$SIM_CONFIG" ]; then
     elif [ "$ROBOT_TYPE" = "robomaster" ]; then
         SIM_CONFIG="r2s2r/configs/robomaster.yaml"
     elif [ "$ROBOT_TYPE" = "go2" ]; then
-        SIM_CONFIG="r2s2r/configs/go2_park_inspection.yaml"   # 默认场景: 公园巡检
+        SIM_CONFIG="r2s2r/configs/go2_park_inspection.yaml"   # 默认场地: 园区
     else
         SIM_CONFIG="r2s2r/configs/config.yaml"
     fi
@@ -371,7 +371,8 @@ if [ "$STACK" = "ons2" ] && [ "$RUNTIME" = "ros2" ]; then
 
     info "启动 ROS2 sim_bridge ..."
     docker exec -d isaac_nav_ros2 bash -lc \
-        "source /opt/ros/jazzy/setup.bash && \
+        "export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && \
+         source /opt/ros/jazzy/setup.bash && \
          source /ons2/ros2_ws/install/setup.bash && \
          ros2 launch sim_bridge_ros2 bridge.launch.py \
            bridge_config:=/ons2/ros2_ws/src/sim_bridge_ros2/config/go2_sim.yaml \
@@ -396,7 +397,8 @@ if [ "$STACK" = "ons2" ] && [ "$RUNTIME" = "ros2" ]; then
 
     info "启动 ONS2 导航栈 (ROS2, map=${MAP_NAME}) ..."
     docker exec -d isaac_nav_ros2 bash -lc \
-        "bash /ons2/scripts/ons2_sim_ros2.sh \
+        "export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && \
+         bash /ons2/scripts/ons2_sim_ros2.sh \
            --map /integrations/ons2/maps/${MAP_NAME}.yaml \
            >/tmp/ons2_sim.log 2>&1"
 

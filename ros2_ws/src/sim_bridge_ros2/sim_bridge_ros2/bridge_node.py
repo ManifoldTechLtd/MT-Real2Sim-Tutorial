@@ -29,6 +29,7 @@ import json
 import math
 import os
 import socket
+import struct
 import threading
 import time
 from collections import deque
@@ -50,8 +51,9 @@ from .camera_projection import (colorize_points, compose_transform,
 from .impairment import (CloudImpair, CmdImpair, ImuImpair, OdomImpair,
                          make_profile)
 from .frame_math import compose_pose
-from .protocol import (MSG_CLOCK, MSG_DEPTH, MSG_IMAGE, MSG_IMU, MSG_POINTCLOUD, MSG_POSE,
-                       decode_message, encode_cmd_vel, encode_reset,
+from .protocol import (HEADER_FMT, HEADER_SIZE, MAGIC, MSG_CLOCK, MSG_DEPTH, MSG_IMAGE,
+                       MSG_IMU, MSG_POINTCLOUD, MSG_POSE, decode_message,
+                       encode_cmd_vel, encode_reset,
                        encode_set_pose)
 
 
@@ -184,6 +186,8 @@ class SimBridgeNode(Node):
                                              _sensor_qos(5))
         self.imu_pub = self.create_publisher(Imu, '/imu/data', _sensor_qos(50))
         self.depth_pub = self.create_publisher(Image, '/odin1/depth', _sensor_qos(2))
+        self.depth_color_pub = self.create_publisher(
+            CompressedImage, '/odin1/depth/color/compressed', _sensor_qos(2))
         self.depth_info_pub = self.create_publisher(
             CameraInfo, '/odin1/depth/camera_info',
             QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST,
@@ -384,21 +388,27 @@ class SimBridgeNode(Node):
                     self._stop.wait(self.reconnect_interval)
                     continue
 
-            # 收
-            try:
-                data = self.sock.recv(65536)
-                if data:
-                    self._last_rx = time.monotonic()
+            # 收：每次 poll drain 当前 socket 中已就绪的数据，避免大点云在 64KB 粒度上排队。
+            rx_bytes = 0
+            while True:
+                try:
+                    data = self.sock.recv(262144)
+                except BlockingIOError:
+                    break
+                except (ConnectionResetError, BrokenPipeError, OSError):
+                    self.get_logger().warn('[sim_bridge_ros2] connection lost')
+                    self._disconnect()
+                    break
                 if not data:
                     self.get_logger().warn('[sim_bridge_ros2] server disconnected')
                     self._disconnect()
-                    continue
+                    break
+                self._last_rx = time.monotonic()
                 self.recv_buffer.extend(data)
-            except BlockingIOError:
-                pass
-            except (ConnectionResetError, BrokenPipeError, OSError):
-                self.get_logger().warn('[sim_bridge_ros2] connection lost')
-                self._disconnect()
+                rx_bytes += len(data)
+                if rx_bytes >= 4 * 1024 * 1024:
+                    break
+            if not self.connected:
                 continue
 
             if self.connected and time.monotonic() - self._last_rx > 5.0:
@@ -407,6 +417,12 @@ class SimBridgeNode(Node):
                 self._disconnect()
                 continue
             while True:
+                if len(self.recv_buffer) < HEADER_SIZE:
+                    break
+                magic, _msg_type, payload_len = struct.unpack_from(
+                    HEADER_FMT, self.recv_buffer, 0)
+                if magic == MAGIC and len(self.recv_buffer) < HEADER_SIZE + payload_len:
+                    break
                 msg_type, payload, consumed = decode_message(bytes(self.recv_buffer))
                 if msg_type is None:
                     break
@@ -625,6 +641,11 @@ class SimBridgeNode(Node):
                 PointField(name='z', offset=8, datatype=PointField.FLOAT32, count=1),
             ]
             point_step = 12
+        pc_subs = self.pc_pub.get_subscription_count()
+        odin_subs = (self.odin_cloud_pub.get_subscription_count()
+                     if self.odin_cloud_pub is not None else 0)
+        if pc_subs == 0 and odin_subs == 0:
+            return
         msg.fields = fields
         msg.is_bigendian = False
         msg.point_step = point_step
@@ -632,8 +653,9 @@ class SimBridgeNode(Node):
         msg.is_dense = True
         # 直接写 numpy 字节，避免 tolist() 的开销（10Hz × 数万点）
         msg.data = np.ascontiguousarray(data).tobytes()
-        self.pc_pub.publish(msg)
-        if self.odin_cloud_pub is not None:
+        if pc_subs > 0:
+            self.pc_pub.publish(msg)
+        if self.odin_cloud_pub is not None and odin_subs > 0:
             self.odin_cloud_pub.publish(msg)
 
     def _publish_pointcloud(self, d):
@@ -653,17 +675,31 @@ class SimBridgeNode(Node):
     def _publish_image(self, d):
         if not self.publish_image:
             return
+        if (self.img_pub.get_subscription_count() == 0
+                and (self.odin_img_pub is None or self.odin_img_pub.get_subscription_count() == 0)
+                and not getattr(self, 'camera_color', False)):
+            return
         msg = CompressedImage()
         msg.header.stamp = self._stamp(d['ts'])
         msg.header.frame_id = d.get('frame_id', 'camera')
         msg.format = 'jpeg'
         msg.data = bytes(d['data'])
-        self.img_pub.publish(msg)
-        if self.odin_img_pub is not None:
+        if self.img_pub.get_subscription_count() > 0:
+            self.img_pub.publish(msg)
+        if self.odin_img_pub is not None and self.odin_img_pub.get_subscription_count() > 0:
             self.odin_img_pub.publish(msg)
+        self.stats['image'] += 1
+        if self.camera_color:
+            intr = d.get('intrinsics')
+            b2c = d.get('body_to_camera')
+            if intr and b2c and np.isfinite(float(d['ts'])):
+                self._img_hist.append((float(d['ts']), bytes(d['data']), intr, b2c))
 
     def _publish_depth(self, d):
         """发布车头相机深度图 (16UC1, 毫米) 与 CameraInfo。"""
+        if (self.depth_pub.get_subscription_count() == 0
+                and self.depth_color_pub.get_subscription_count() == 0):
+            return
         try:
             import zlib
             width = int(d['width'])
@@ -680,8 +716,29 @@ class SimBridgeNode(Node):
             msg.is_bigendian = 0
             msg.step = width * 2
             msg.data = raw
-            self.depth_pub.publish(msg)
+            if self.depth_pub.get_subscription_count() > 0:
+                self.depth_pub.publish(msg)
             self.stats['depth'] = self.stats.get('depth', 0) + 1
+            if self.depth_color_pub.get_subscription_count() > 0:
+                try:
+                    import cv2
+                    import numpy as np
+                    arr = np.frombuffer(raw, dtype=np.uint16).reshape(height, width)
+                    valid = arr > 0
+                    norm = np.clip(arr.astype(np.float32) / 10000.0 * 255.0, 0, 255).astype(np.uint8)
+                    color = cv2.applyColorMap(norm, cv2.COLORMAP_TURBO)
+                    color[~valid] = 0
+                    ok, jpg = cv2.imencode('.jpg', color, [cv2.IMWRITE_JPEG_QUALITY, 70])
+                    if ok:
+                        cmsg = CompressedImage()
+                        cmsg.header = msg.header
+                        cmsg.format = 'jpeg'
+                        cmsg.data = jpg.tobytes()
+                        self.depth_color_pub.publish(cmsg)
+                except Exception as cerr:
+                    self.get_logger().warn(
+                        f'[sim_bridge_ros2] depth color render failed: {cerr}',
+                        throttle_duration_sec=5.0)
             info = d.get('intrinsics')
             now_wall = time.time()
             if info and self.depth_info_pub is not None and now_wall - self._last_depth_info >= 1.0:
@@ -699,13 +756,6 @@ class SimBridgeNode(Node):
             self.get_logger().warn(
                 f'[sim_bridge_ros2] depth decode failed: {error}',
                 throttle_duration_sec=2.0)
-        self.stats['image'] += 1
-        if self.camera_color:
-            intr = d.get('intrinsics')
-            b2c = d.get('body_to_camera')
-            if intr and b2c and np.isfinite(float(d['ts'])):
-                self._img_hist.append((float(d['ts']), bytes(d['data']), intr, b2c))
-
     def _decode_jpeg(self, stamp, jpeg):
         if self._decoded_image is not None and self._decoded_image[0] == stamp:
             return self._decoded_image[1]

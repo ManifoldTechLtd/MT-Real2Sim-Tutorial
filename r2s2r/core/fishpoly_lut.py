@@ -78,6 +78,36 @@ def fishpoly_inverse_r(r_target, coeffs, max_theta=None, tol=1e-10, max_iter=50)
     return theta
 
 
+def fit_ftheta_inverse(coeffs, A11, corner_radius_px, order=4):
+    """拟合 ftheta API 所需的逆多项式 θ(r) = k1·r + k2·r² + k3·r³ + k4·r⁴ (k0=0)。
+
+    拟合区间取 max(90°, θ_corner·1.02): 实测按 120° 全有效域拟合会在传感器
+    实际视场边缘产生 ~10px 误差; 按实际视场域拟合 <1px。高于 4 阶 lstsq 病态。
+
+    Args:
+        coeffs: (k2..k7) FishPoly 正向系数
+        A11: 等效焦距 (像素, 与 corner_radius 同尺度)
+        corner_radius_px: 距光心最远的角像素半径
+        order: 逆多项式阶数 (ftheta API 上限 4)
+
+    Returns:
+        (coeffs5, max_err_rad): [0, k1..k4] 与传感器域内最大角度误差
+    """
+    theta_corner = float(fishpoly_inverse_r(
+        np.array([corner_radius_px / A11]), coeffs)[0])
+    fit_max = max(np.deg2rad(90.0), theta_corner * 1.02)
+    theta = np.linspace(0, fit_max, 4000)
+    r = A11 * fishpoly_r(theta, coeffs)
+    R = np.column_stack([r ** p for p in range(1, order + 1)])
+    fit, _, _, _ = np.linalg.lstsq(R, theta, rcond=None)
+
+    dom = np.linspace(0, theta_corner, 2000)
+    rd = A11 * fishpoly_r(dom, coeffs)
+    Rd = np.column_stack([rd ** p for p in range(1, order + 1)])
+    max_err = float(np.abs(Rd @ fit - dom).max())
+    return [0.0, *fit], max_err
+
+
 def _oct_to_unit_vector(x, y):
     """Octahedral decoding: UV [-1,1]² → 单位方向向量"""
     dirX, dirY = np.meshgrid(x, y)
@@ -109,16 +139,36 @@ def _unit_vector_to_oct(dirX, dirY, dirZ):
     return octX, octY
 
 
+def texel_center_coordinates(size):
+    """NVIDIA 契约: 渲染器采样 texel 中心 (i+0.5)/size, 边缘采样会偏移半 texel。"""
+    return (np.arange(size, dtype=np.float64) + 0.5) / size
+
+
+def octahedral_view_directions(width, height):
+    """position 纹理采样: texel 中心 octahedral UV → 解码 → Z 取反。
+
+    渲染器编码前翻转 Z, 使前向 (−Z) 光轴位于纹理中心, 接缝移到边缘。
+    不做 Z-flip 的纹理静帧正确但运动向量/TAA 会损坏 (NVIDIA 2026-08 契约)。
+    """
+    x = texel_center_coordinates(width) * 2.0 - 1.0
+    y = texel_center_coordinates(height) * 2.0 - 1.0
+    dirX, dirY, dirZ = _oct_to_unit_vector(x, y)
+    return dirX, dirY, -dirZ
+
+
 def _fishpoly_project(dirX, dirY, dirZ, params):
     """
-    FishPoly 正向投影: 3D 方向 → NDC [0,1]²
+    FishPoly 正向投影: view space 方向 → NDC [0,1]² (逐元素, 任意形状)
+
+    NVIDIA 约定: 相机朝 −Z, view Y 向上, NDC Y 向下。
+    域外方向投影到屏幕外 (无哨兵, 屏外值合法)。
 
     Args:
         dirX, dirY, dirZ: 方向向量分量 (ndarray)
         params: dict with keys: A11, A12, A22, u0, v0, coeffs, width, height
 
     Returns:
-        ndc_x, ndc_y: NDC 坐标 [0,1]
+        ndc_x, ndc_y: NDC 坐标
     """
     coeffs = params["coeffs"]
     A11 = params["A11"]
@@ -129,48 +179,43 @@ def _fishpoly_project(dirX, dirY, dirZ, params):
     W = params["width"]
     H = params["height"]
 
-    # RTX LUT 约定: view space 坐标系 X右 Y上 Z前
-    # 图像坐标系: u右 v下
-    # 需要翻转 Y: view_Y_up → image_v_down
-    # θ = 入射角 = angle between ray and +Z axis
     sin_theta = np.sqrt(dirX**2 + dirY**2)
-    theta = np.arctan2(sin_theta, dirZ)
+    theta = np.arctan2(sin_theta, -dirZ)
 
-    # 方位角 (注意 -dirY: view space Y向上 → 图像 v向下)
-    phi = np.arctan2(-dirY, dirX)
-
-    # FishPoly 投影: θ → r
     r = fishpoly_r(theta, coeffs)
 
-    # 像素坐标
-    cos_phi = np.cos(phi)
-    sin_phi = np.sin(phi)
-    u = A11 * r * cos_phi + A12 * r * sin_phi + u0
-    v = A22 * r * sin_phi + v0
+    # 图像方位角 φ (v 向下): r·cosφ = dirX/sinθ·r, r·sinφ = −dirY/sinθ·r
+    scale = np.divide(r, sin_theta, out=np.zeros_like(r), where=sin_theta > 1e-15)
+    r_cos_phi = dirX * scale
+    r_sin_phi = -dirY * scale
 
-    # 像素 → NDC [0, 1]
+    u = A11 * r_cos_phi + A12 * r_sin_phi + u0
+    v = A22 * r_sin_phi + v0
+
     ndc_x = u / W
     ndc_y = v / H
 
-    # 超出 maxIncidentAngle 的标记为无效 (NDC 中心)
-    max_theta = params.get("max_theta", np.deg2rad(120))
-    invalid = theta > max_theta
-    ndc_x = np.where(invalid, 0.5, ndc_x)
-    ndc_y = np.where(invalid, 0.5, ndc_y)
+    # 后向极点 (0,0,+1) 方位角退化: 显式推到屏外, 避免混叠到图像中心
+    backward_pole = (sin_theta <= 1e-15) & (dirZ > 0)
+    ndc_x = np.where(backward_pole, 2.0, ndc_x)
+    ndc_y = np.where(backward_pole, 2.0, ndc_y)
 
     return ndc_x, ndc_y
 
 
-def _fishpoly_unproject(ndc_x_arr, ndc_y_arr, params):
+def _fishpoly_unproject(ndc_x, ndc_y, params):
     """
-    FishPoly 反投影: NDC [0,1]² → 3D 方向
+    FishPoly 反投影: NDC → view space 单位方向 (逐元素, 任意形状)
+
+    NVIDIA 约定: 相机朝 −Z, view Y 向上, NDC Y 向下。
+    光心 texel → (0,0,−1); 标定域外 texel → 哨兵 (0,0,+1) (渲染器据此裁剪)。
 
     Args:
-        ndc_x_arr, ndc_y_arr: 1D arrays, NDC 坐标
+        ndc_x, ndc_y: NDC 坐标 (ndarray, 同形状)
         params: dict
 
     Returns:
-        dirX, dirY, dirZ: 方向向量分量 (2D ndarray, shape: [H_tex, W_tex])
+        dirX, dirY, dirZ: 方向向量分量 (同形状 ndarray)
     """
     coeffs = params["coeffs"]
     A11 = params["A11"]
@@ -181,42 +226,30 @@ def _fishpoly_unproject(ndc_x_arr, ndc_y_arr, params):
     W = params["width"]
     H = params["height"]
 
-    # NDC → 像素坐标
-    U, V = np.meshgrid(ndc_x_arr * W, ndc_y_arr * H)
+    du = ndc_x * W - u0
+    dv = ndc_y * H - v0
 
-    # 像素 → 归一化 (反仿射变换)
-    # u - u0 = A11 * r * cosφ + A12 * r * sinφ
-    # v - v0 = A22 * r * sinφ
-    du = U - u0
-    dv = V - v0
-
-    # 求解 r*sinφ 和 r*cosφ
+    # 反仿射: u−u0 = A11·r·cosφ + A12·r·sinφ; v−v0 = A22·r·sinφ
     r_sin_phi = dv / A22
     r_cos_phi = (du - A12 * r_sin_phi) / A11
-
-    # r 和 φ
     r = np.sqrt(r_cos_phi**2 + r_sin_phi**2)
-    phi = np.arctan2(r_sin_phi, r_cos_phi)
 
-    # r → θ (Newton 反求)
     max_theta = params.get("max_theta", np.deg2rad(120))
-    theta = fishpoly_inverse_r(r, coeffs, max_theta=max_theta)
+    r_max = fishpoly_r(max_theta, coeffs)
+    valid = r <= r_max
 
-    # θ, φ → 3D 方向 (RTX LUT 约定: X右 Y上 Z前)
-    # 注意: phi 是图像坐标系的方位角 (v向下), 需要翻转 Y
+    theta = fishpoly_inverse_r(np.minimum(r, r_max), coeffs, max_theta=max_theta)
+
+    # θ,φ → view 方向: X右 Y上 −Z前; 图像 v 向下 → dirY 取反
     sin_theta = np.sin(theta)
-    dirX = sin_theta * np.cos(phi)
-    dirY = -sin_theta * np.sin(phi)  # 取反: 图像v向下 → view space Y向上
-    dirZ = np.cos(theta)
+    inv_r = np.divide(1.0, r, out=np.zeros_like(r), where=r > 1e-15)
+    dirX = sin_theta * r_cos_phi * inv_r
+    dirY = -sin_theta * r_sin_phi * inv_r
+    dirZ = -np.cos(theta)
 
-    # 超出范围的标记为无效 (指向光轴 +Z)
-    invalid = (theta >= max_theta) | (r < 1e-10)
-    dirX = np.where(invalid & (r < 1e-10), 0.0, dirX)
-    dirY = np.where(invalid & (r < 1e-10), 0.0, dirY)
-    dirZ = np.where(invalid & (r < 1e-10), 1.0, dirZ)  # 光轴方向
-    dirX = np.where(invalid & (r >= 1e-10), 0.0, dirX)
-    dirY = np.where(invalid & (r >= 1e-10), 0.0, dirY)
-    dirZ = np.where(invalid & (r >= 1e-10), -1.0, dirZ)  # 无效方向 (背向)
+    dirX = np.where(valid, dirX, 0.0)
+    dirY = np.where(valid, dirY, 0.0)
+    dirZ = np.where(valid, dirZ, 1.0)
 
     return dirX, dirY, dirZ
 
@@ -274,21 +307,20 @@ def generate_fishpoly_lut(intrinsics: dict, cache_dir: str,
 
     print(f"  [FishPoly LUT] 生成 {tex_width}x{tex_height} EXR 纹理...")
 
-    # ---- 反投影纹理 (NDC → direction) ----
-    ndc_x = np.linspace(0, 1, tex_width, dtype=np.float64)
-    ndc_y = np.linspace(0, 1, tex_height, dtype=np.float64)
+    # ---- 反投影纹理 (NDC → direction), texel 中心采样 ----
+    ndc_x = texel_center_coordinates(tex_width)
+    ndc_y = texel_center_coordinates(tex_height)
+    U, V = np.meshgrid(ndc_x, ndc_y)
 
-    dirX, dirY, dirZ = _fishpoly_unproject(ndc_x, ndc_y, params)
+    dirX, dirY, dirZ = _fishpoly_unproject(U, V, params)
 
     direction_img = np.zeros((tex_height, tex_width, 3), dtype=np.float32)
     direction_img[:, :, 0] = dirX.astype(np.float32)
     direction_img[:, :, 1] = dirY.astype(np.float32)
     direction_img[:, :, 2] = dirZ.astype(np.float32)
 
-    # ---- 正投影纹理 (direction → NDC, octahedral encoding) ----
-    oct_x = np.linspace(-1, 1, tex_width, dtype=np.float64)
-    oct_y = np.linspace(-1, 1, tex_height, dtype=np.float64)
-    oct_dirX, oct_dirY, oct_dirZ = _oct_to_unit_vector(oct_x, oct_y)
+    # ---- 正投影纹理 (direction → NDC), octahedral + Z-flip (前向在中心) ----
+    oct_dirX, oct_dirY, oct_dirZ = octahedral_view_directions(tex_width, tex_height)
 
     proj_ndc_x, proj_ndc_y = _fishpoly_project(oct_dirX, oct_dirY, oct_dirZ, params)
 

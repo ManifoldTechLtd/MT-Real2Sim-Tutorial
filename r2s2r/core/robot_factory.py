@@ -80,6 +80,9 @@ def create_quadruped(cfg: dict):
         for _k in ("lidar_self_filter",):
             extra_kwargs.pop(_k, None)
 
+    if cfg.get("orientation") and robot_type == "go2":
+        extra_kwargs["orientation"] = np.array(cfg["orientation"], dtype=np.float64)
+
     robot = RobotClass(
         prim_path=prim_path,
         name=robot_type,
@@ -109,7 +112,8 @@ def _build_common_scene(world, config: dict):
 
     # 地面
     if scene_cfg.get("use_default_ground", True):
-        create_ground_plane(world, z_offset=scene_cfg.get("ground_z_offset", 0.0))
+        create_ground_plane(world, z_offset=scene_cfg.get("ground_z_offset", 0.0),
+                            invisible=bool(env_cfg.get("enabled", False)))
 
 
 def build_quadruped_scene(world, config: dict):

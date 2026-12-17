@@ -113,6 +113,16 @@ class _PoseHandle:
         return
 
 
+def _slew(cur, target, accel, decel, dt):
+    """真实车感: 速度以 accel/decel 速率平滑逼近目标, 杜绝瞬时跳变。"""
+    diff = target - cur
+    if abs(diff) <= 1e-6 or dt <= 0.0:
+        return target
+    rate = decel if (abs(target) < abs(cur) and target * cur >= 0.0) else accel
+    step = rate * dt
+    return target if abs(diff) <= step else cur + math.copysign(step, diff)
+
+
 class KinematicVehicle:
     """运动学差速驱动车控制器.
 
@@ -173,6 +183,10 @@ class KinematicVehicle:
         visual_offset=(0.0, 0.0, 0.0),
         visual_scale: float = 1.0,
         ignore_lateral: bool = True,
+        max_lin_accel: float = 1.2,    # m/s^2 起步柔和
+        max_lin_decel: float = 1.8,    # m/s^2 松键自然刹停
+        max_yaw_accel: float = 1.8,    # rad/s^2 转向柔和启停
+        max_yaw_decel: float = 2.5,    # rad/s^2
         wheel_spin: bool = False,
         wheel_links=None,
         wheel_radius: float = 0.076,
@@ -209,6 +223,13 @@ class KinematicVehicle:
         self._visual_offset = np.asarray(visual_offset, dtype=np.float64)
         self._visual_scale = float(visual_scale)
         self._ignore_lateral = bool(ignore_lateral)
+        self._max_lin_accel = float(max_lin_accel)
+        self._max_lin_decel = float(max_lin_decel)
+        self._max_yaw_accel = float(max_yaw_accel)
+        self._max_yaw_decel = float(max_yaw_decel)
+        self._cur_vx = 0.0
+        self._cur_vy = 0.0
+        self._cur_wz = 0.0
         self._wheel_spin = bool(wheel_spin)
         self._wheel_links = list(wheel_links or [])
         self._wheel_radius = float(wheel_radius)
@@ -306,6 +327,20 @@ class KinematicVehicle:
                     UsdGeom.Mesh(_prim).CreateDoubleSidedAttr(True)
             print(f"[KINEMATIC] visual model: {self._visual_usd} "
                   f"offset={self._visual_offset.tolist()} scale={self._visual_scale}")
+            if 'robomaster' in self._visual_usd.lower():
+                # 云台立柱底部与车体间的悬空缝隙: 补两个深炭灰哑光连接件 (纯视觉无碰撞)
+                for _name, _radius, _height, _z in (
+                        ("turret_pedestal", 0.024, 0.28, 0.20),
+                        ("turret_flange", 0.046, 0.05, 0.13)):
+                    _cyl = UsdGeom.Cylinder.Define(self._stage, f"{self._visual_path}/{_name}")
+                    _cyl.GetAxisAttr().Set("Z")
+                    _cyl.GetRadiusAttr().Set(_radius)
+                    _cyl.GetHeightAttr().Set(_height)
+                    _cyl.CreateDisplayColorAttr([Gf.Vec3f(0.14, 0.14, 0.15)])
+                    _cxf = UsdGeom.Xformable(_cyl.GetPrim())
+                    _cxf.ClearXformOpOrder()
+                    _cxf.AddTranslateOp().Set(Gf.Vec3d(-0.009, 0.0, _z))
+                print("[KINEMATIC] robomaster 云台连接件已添加 (pedestal + flange)")
             if self._wheel_spin and self._wheel_links:
                 for wname in self._wheel_links:
                     prim = self._stage.GetPrimAtPath(f"{_vroot}/{wname}")
@@ -353,6 +388,9 @@ class KinematicVehicle:
 
     def initialize(self):
         """锁定 PhysX raycast 接口; 用初始 (x,y) 探一次地形高度作为参考."""
+        self._cur_vx = 0.0
+        self._cur_vy = 0.0
+        self._cur_wz = 0.0
         try:
             from omni.physx import get_physx_scene_query_interface
             self._raycast = get_physx_scene_query_interface()
@@ -397,9 +435,13 @@ class KinematicVehicle:
           - 命中则拒绝 xy 更新, yaw 仍可转
         """
         dt = float(step_size)
-        vx = float(cmd[0])
-        vy = 0.0 if self._ignore_lateral else float(cmd[1])
-        wz = float(cmd[2])
+        tvx = float(cmd[0])
+        tvy = 0.0 if self._ignore_lateral else float(cmd[1])
+        twz = float(cmd[2])
+        self._cur_vx = _slew(self._cur_vx, tvx, self._max_lin_accel, self._max_lin_decel, dt)
+        self._cur_vy = _slew(self._cur_vy, tvy, self._max_lin_accel, self._max_lin_decel, dt)
+        self._cur_wz = _slew(self._cur_wz, twz, self._max_yaw_accel, self._max_yaw_decel, dt)
+        vx, vy, wz = self._cur_vx, self._cur_vy, self._cur_wz
 
         # 车轮滚动 (差速近似): 轮速 = vx - wz*y_轮; 绕 +Y 负向旋转 (ω = -v/r)
         if self._wheel_state and dt > 0.0:

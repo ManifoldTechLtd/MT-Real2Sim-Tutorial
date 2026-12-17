@@ -18,7 +18,30 @@ import logging
 import tempfile
 import numpy as np
 import yaml
-from r2s2r.core.observation import rigid_transform, decode_lidar_frame, decode_camera_frame
+from r2s2r.core.observation import rigid_transform, decode_lidar_frame, decode_camera_frame, decode_lidar_gmo
+
+# ---- Isaac 版本兼容导入 (5.1 legacy API -> 6.2 experimental API) ----
+try:
+    from isaacsim.sensors.camera import Camera as _Camera
+except ImportError:
+    from r2s2r.core.isaac_compat import Camera as _Camera
+
+try:
+    from isaacsim.sensors.rtx import LidarRtx as _LidarRtx
+except ImportError:
+    from r2s2r.core.isaac_compat import LidarRtx as _LidarRtx
+
+try:
+    from isaacsim.sensors.physics import IMUSensor as _IMUSensor
+except ImportError:
+    from r2s2r.core.isaac_compat import IMUSensor as _IMUSensor
+
+try:
+    from isaacsim.core.utils.stage import add_reference_to_stage as _add_reference_to_stage
+    from isaacsim.core.utils.xforms import reset_and_set_xform_ops as _reset_and_set_xform_ops
+except ImportError:
+    from r2s2r.core.isaac_compat import add_reference_to_stage as _add_reference_to_stage
+    from r2s2r.core.isaac_compat import reset_and_set_xform_ops as _reset_and_set_xform_ops
 
 # 文件日志
 _log_path = os.path.join(tempfile.gettempdir(), "sensor_suite_debug.log")
@@ -67,30 +90,72 @@ def _set_or_create_attr(prim, attr_name, value, type_name):
     attr.Set(value)
 
 
-def create_lidar_writer(render_product):
+def create_lidar_writer(render_product, fov_az=None, fov_el=None):
     """Collect cloud, scan pose and simulation time in one render-product batch."""
     import omni.replicator.core as rep
 
-    class LidarWriter(rep.Writer):
-        def __init__(self):
-            self.annotators = [
-                rep.AnnotatorRegistry.get_annotator('IsaacCreateRTXLidarScanBuffer',
-                    init_params={'enablePerFrameOutput': True,
-                                 'outputTimestamp': True, 'outputDistance': True}),
-                rep.AnnotatorRegistry.get_annotator('IsaacReadSimulationTime',
-                    init_params={'resetOnStop': True}),
-            ]
-            self.latest = {}
-            self.last_scan_ns = -1
+    try:
+        from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data  # noqa: F401
+        _gmo_available = True
+    except (ImportError, ModuleNotFoundError):
+        _gmo_available = False
 
-        def write(self, data):
-            try:
-                observation = decode_lidar_frame(data)
-                if observation and observation['scan_stamp_ns'] > self.last_scan_ns:
-                    self.last_scan_ns = observation['scan_stamp_ns']
-                    self.latest = observation
-            except (ValueError, KeyError, TypeError) as error:
-                self.latest = {'error': str(error)}
+    if _gmo_available:
+        # Isaac Sim 6.2+: 官方推荐 GenericModelOutput, 绕开已废弃且对
+        # odin1 solidState 零输出的 legacy IsaacCreateRTXLidarScanBuffer.
+        class LidarWriter(rep.Writer):
+            def __init__(self):
+                self.annotators = [
+                    rep.AnnotatorRegistry.get_annotator('GenericModelOutput'),
+                    rep.AnnotatorRegistry.get_annotator('IsaacReadSimulationTime',
+                        init_params={'resetOnStop': True}),
+                ]
+                self.latest = {}
+                self.last_scan_ns = -1
+                self._diag_writes = 0
+
+            def write(self, data):
+                try:
+                    if self._diag_writes < 3:
+                        self._diag_writes += 1
+                        try:
+                            obs = decode_lidar_gmo(data)
+                            if obs and len(obs['point_cloud']):
+                                import numpy as _np
+                                pc = obs['point_cloud']
+                                print(f"    [gmo-diag] lidar OK: pts={len(pc)}"
+                                      f" min={_np.round(pc.min(0), 2).tolist()}"
+                                      f" max={_np.round(pc.max(0), 2).tolist()}", flush=True)
+                                self._diag_writes = 3
+                        except Exception as _dg_err:  # noqa: BLE001 - diag only
+                            print(f"    [gmo-diag] diag failed: {_dg_err}", flush=True)
+                    observation = decode_lidar_gmo(data, fov_az=fov_az, fov_el=fov_el)
+                    if observation and observation['scan_stamp_ns'] > self.last_scan_ns:
+                        self.last_scan_ns = observation['scan_stamp_ns']
+                        self.latest = observation
+                except (ValueError, KeyError, TypeError) as error:
+                    self.latest = {'error': str(error)}
+    else:
+        class LidarWriter(rep.Writer):
+            def __init__(self):
+                self.annotators = [
+                    rep.AnnotatorRegistry.get_annotator('IsaacCreateRTXLidarScanBuffer',
+                        init_params={'enablePerFrameOutput': True,
+                                     'outputTimestamp': True, 'outputDistance': True}),
+                    rep.AnnotatorRegistry.get_annotator('IsaacReadSimulationTime',
+                        init_params={'resetOnStop': True}),
+                ]
+                self.latest = {}
+                self.last_scan_ns = -1
+
+            def write(self, data):
+                try:
+                    observation = decode_lidar_frame(data)
+                    if observation and observation['scan_stamp_ns'] > self.last_scan_ns:
+                        self.last_scan_ns = observation['scan_stamp_ns']
+                        self.latest = observation
+                except (ValueError, KeyError, TypeError) as error:
+                    self.latest = {'error': str(error)}
 
     writer = LidarWriter()
     writer.attach([render_product])
@@ -389,7 +454,9 @@ class SensorSuite:
             if sensor_type == "lidar":
                 if name in self._lidar_writers:
                     self._lidar_writers[name].detach()
-                self._lidar_writers[name] = create_lidar_writer(sensor.get_render_product_path())
+                self._lidar_writers[name] = create_lidar_writer(sensor.get_render_product_path(),
+                                                fov_az=getattr(self, "_lidar_fov", (None, None))[0],
+                                                fov_el=getattr(self, "_lidar_fov", (None, None))[1])
 
     def close(self):
         """Detach owned writers before destroying owned camera render products."""
@@ -524,8 +591,6 @@ class SensorSuite:
 
     def _create_camera_pinhole(self, world, name: str, cfg: dict):
         """创建 Pinhole 相机"""
-        from isaacsim.sensors.camera import Camera
-
         intrinsics = cfg["intrinsics"]
         width = intrinsics.get("width", intrinsics.get("image_width", 640))
         height = intrinsics.get("height", intrinsics.get("image_height", 480))
@@ -539,7 +604,7 @@ class SensorSuite:
         )
 
         prim_path = f"{self._sensor_parent_path}/{name}"
-        camera = Camera(
+        camera = _Camera(
             prim_path=prim_path,
             name=name,
             resolution=(width, height),
@@ -577,7 +642,6 @@ class SensorSuite:
         为避免中心畸变突变, 使用约束最小二乘拟合强制 k0=0:
             θ(r) = k1·r + k2·r² + k3·r³ + k4·r⁴
         """
-        from isaacsim.sensors.camera import Camera
         import math
 
         intrinsics = cfg["intrinsics"]
@@ -599,6 +663,10 @@ class SensorSuite:
             A22 *= scale
             u0 *= scale
             v0 *= scale
+        if intrinsics.get("projection", "ftheta") == "lut":
+            raise ValueError(
+                "projection: lut 不可用: Isaac 5.1 RTX 渲染器对 OmniLensDistortionLutAPI "
+                "静默回退 pinhole (实测)。请使用 projection: ftheta。")
         max_angle_deg = intrinsics.get("maxIncidentAngle", 120)
         max_fov = max_angle_deg * 2.0  # 单侧→全角
 
@@ -608,7 +676,7 @@ class SensorSuite:
         v_aperture = h_aperture * height / width  # square pixels
 
         prim_path = f"{self._sensor_parent_path}/{name}"
-        camera = Camera(
+        camera = _Camera(
             prim_path=prim_path,
             name=name,
             resolution=(width, height),
@@ -621,43 +689,18 @@ class SensorSuite:
         prim.GetAttribute("horizontalAperture").Set(h_aperture)
         prim.GetAttribute("verticalAperture").Set(v_aperture)
 
-        # ---- 计算 θ(r_pixel) 多项式 ----
-        # FishPoly 正向: r_focal(θ) = θ + k2·θ² + k3·θ³ + ... + k7·θ⁷
-        # 像素半径: r_pixel = A11 * r_focal(θ)  (忽略 A12 skew)
-        # ftheta API 需要: θ(r) = k0 + k1·r + k2·r² + k3·r³ + k4·r⁴
-        k2 = intrinsics.get("k2", 0.0)
-        k3 = intrinsics.get("k3", 0.0)
-        k4 = intrinsics.get("k4", 0.0)
-        k5 = intrinsics.get("k5", 0.0)
-        k6 = intrinsics.get("k6", 0.0)
-        k7 = intrinsics.get("k7", 0.0)
-
-        # 采样 θ → r_pixel
-        max_angle_rad = math.radians(max_angle_deg)
-        theta_samples = np.linspace(0, max_angle_rad, 2000)
-        r_focal = (theta_samples
-                   + k2 * theta_samples**2
-                   + k3 * theta_samples**3
-                   + k4 * theta_samples**4
-                   + k5 * theta_samples**5
-                   + k6 * theta_samples**6
-                   + k7 * theta_samples**7)
-        r_pixel = A11 * r_focal
-
-        # 约束拟合: 强制 k0=0, θ(r) = k1·r + k2·r² + k3·r³ + k4·r⁴
-        # 使用 lstsq 无截距拟合消除中心畸变突变
-        R = np.column_stack([r_pixel, r_pixel**2, r_pixel**3, r_pixel**4])
-        fit_coeffs, _, _, _ = np.linalg.lstsq(R, theta_samples, rcond=None)
-        c_k0 = 0.0
-        c_k1, c_k2, c_k3, c_k4 = fit_coeffs
-
-        # 验证拟合精度
-        theta_recon = R @ fit_coeffs
-        fit_err = np.abs(theta_recon - theta_samples)
+        # ---- ftheta 逆多项式: 按传感器实际视场域拟合 (亚像素误差) ----
+        # ftheta 为径向模型, 忽略 A12 skew (|A12|·r_max < 1px, 可忽略)
+        from r2s2r.core.fishpoly_lut import fit_ftheta_inverse
+        coeffs = tuple(intrinsics.get(f"k{j}", 0.0) for j in range(2, 8))
+        corner_radius = max(np.hypot(cx - u0, cy - v0)
+                            for cx in (0, width) for cy in (0, height))
+        fit_coeffs, fit_err_max = fit_ftheta_inverse(coeffs, A11, corner_radius)
+        c_k0, c_k1, c_k2, c_k3, c_k4 = fit_coeffs
         _log.info("ftheta constrained fit (k0=0): k1=%.6e, k2=%.6e, k3=%.6e, k4=%.6e",
                   c_k1, c_k2, c_k3, c_k4)
-        _log.info("ftheta fit error: max=%.4e rad (%.4f°), mean=%.4e rad",
-                  fit_err.max(), math.degrees(fit_err.max()), fit_err.mean())
+        _log.info("ftheta fit error in sensor domain: max=%.4e rad (%.4f°)",
+                  fit_err_max, math.degrees(fit_err_max))
 
         # ---- 使用新 ftheta API ----
         camera.set_ftheta_properties(
@@ -685,16 +728,15 @@ class SensorSuite:
             f"k2={c_k2:.10e}",
             f"k3={c_k3:.10e}",
             f"k4={c_k4:.10e}",
-            f"fit_err_max={math.degrees(fit_err.max()):.4f}°",
-            f"fit_err_mean={math.degrees(fit_err.mean()):.4f}°",
+            f"fit_err_max={math.degrees(fit_err_max):.4f}°",
             f"",
             f"--- All Prim Attributes ---",
         ]
         for attr in prim.GetAttributes():
             diag_lines.append(f"  {attr.GetName()} = {attr.Get()}")
 
-        diag_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__)))), "tests", "diag")
+        import tempfile
+        diag_dir = os.path.join(tempfile.gettempdir(), "fishpoly_diag")
         os.makedirs(diag_dir, exist_ok=True)
         diag_path = os.path.join(diag_dir, "fishpoly_diag.txt")
         with open(diag_path, "w") as f:
@@ -716,8 +758,7 @@ class SensorSuite:
           2. 自定义 JSON/USD 文件: config_name: "lidar_configs/My_Lidar.json"
           3. 内联参数自动生成: config_name: "auto" (暂未迁移)
         """
-        from isaacsim.sensors.rtx import LidarRtx
-
+        self._lidar_fov = (None, None)
         intrinsics = cfg["intrinsics"]
         model = intrinsics.get("model", "rtx_lidar")
 
@@ -732,14 +773,34 @@ class SensorSuite:
         # 自定义 JSON/USD 文件 → 通过 USD reference 加载
         if config_name.endswith(".json"):
             usd_path = self._resolve_custom_lidar_usd(config_name)
-            if usd_path:
+            use_qt64 = False
+            if usd_path and any(k in os.path.basename(usd_path).lower() for k in ('odin1', 'mlxs', 'raster', 'scatter')):
+                try:
+                    from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data  # noqa: F401
+                    use_qt64 = True
+                except (ImportError, ModuleNotFoundError):
+                    use_qt64 = False
+            if use_qt64:
+                # 6.2: 5.1 导出的 odin1 固态 USD 87,242 射线全部零命中;
+                # 回退内置 Hesai_QT64 (垂直 [-52,+52]° 覆盖 odin1 ±45°, 10Hz),
+                # 由 decode_lidar_gmo 按 az±60°/el±45° 裁剪出 odin1 120°x90° 视场.
+                lidar = _LidarRtx(
+                    prim_path=prim_path, name=name,
+                    translation=cfg["translation"],
+                    orientation=cfg["rotation"],
+                    config_file_name="Hesai_QT64",
+                )
+                self._lidar_fov = ((-60.0, 60.0), (-45.0, 45.0))
+                print(f"    LiDAR '{name}': 6.2 回退 Hesai_QT64 + Odin1 FOV 裁剪 "
+                      f"az±60°/el±45°, pos={cfg['translation'].tolist()}")
+            elif usd_path:
                 lidar = self._create_lidar_from_usd(
                     usd_path, prim_path, name, cfg)
                 print(f"    LiDAR '{name}': custom USD={usd_path}, "
                       f"pos={cfg['translation'].tolist()}")
             else:
                 print(f"    警告: 找不到 USD, 回退到 Example_Rotary")
-                lidar = LidarRtx(
+                lidar = _LidarRtx(
                     prim_path=prim_path, name=name,
                     translation=cfg["translation"],
                     orientation=cfg["rotation"],
@@ -747,7 +808,7 @@ class SensorSuite:
                 )
         else:
             # 内置配置名 → 走官方 LidarRtx 流程
-            lidar = LidarRtx(
+            lidar = _LidarRtx(
                 prim_path=prim_path, name=name,
                 translation=cfg["translation"],
                 orientation=cfg["rotation"],
@@ -757,9 +818,13 @@ class SensorSuite:
                   f"pos={cfg['translation'].tolist()}")
 
         attr_overrides = dict(intrinsics.get("attr_overrides") or {})
+        # SENSOR + NONCOMPENSATED: odin1 固态同时激发(fireTimeNs=0)无需运动补偿;
+        # 6.2 legacy scan buffer 的 WORLD/COMPENSATED 路径会把无效槽位零向量
+        # 变换到传感器原点且 xyz/distance 错位(点云坍缩 bug), SENSOR 系输出已实测正确.
         attr_overrides.update({
-            "outputFrameOfReference": "WORLD",
-            "outputMotionCompensationState": "COMPENSATED",
+            "outputFrameOfReference": "SENSOR",
+            "outputMotionCompensationState": "NONCOMPENSATED",
+            "skipDroppingInvalidPoints": False,
         })
         self._apply_attr_overrides(prim_path, attr_overrides)
 
@@ -815,29 +880,27 @@ class SensorSuite:
         usd_path: str, prim_path: str, name: str, cfg: dict,
     ):
         """从自定义 .usd 文件创建 OmniLidar prim 并包装为 LidarRtx."""
-        from isaacsim.sensors.rtx import LidarRtx
-        from isaacsim.core.utils.stage import add_reference_to_stage
-        from isaacsim.core.utils.xforms import reset_and_set_xform_ops
         from pxr import Gf
         import omni.usd
 
-        add_reference_to_stage(
+        _add_reference_to_stage(
             usd_path=usd_path, prim_path=prim_path, prim_type="OmniLidar")
 
         stage = omni.usd.get_context().get_stage()
         prim = stage.GetPrimAtPath(prim_path)
         t = cfg["translation"]
         q = cfg["rotation"]
-        reset_and_set_xform_ops(
-            prim, Gf.Vec3d(float(t[0]), float(t[1]), float(t[2])),
+        _reset_and_set_xform_ops(prim, Gf.Vec3d(float(t[0]), float(t[1]), float(t[2])),
             Gf.Quatd(float(q[0]), float(q[1]), float(q[2]), float(q[3])))
 
+        # True: COMPENSATED + skip=True 是 6.2 中 odin1 稳定产出 GMO 数据的组合;
+        # 无效点全部由 decode_lidar_gmo 用 flags & ElementFlags.VALID 过滤
         attr = prim.GetAttribute("omni:sensor:Core:skipDroppingInvalidPoints")
         if attr.IsValid():
             attr.Set(True)
             print(f"    [USD] skipDroppingInvalidPoints=True")
 
-        lidar = LidarRtx(prim_path=prim_path, name=name)
+        lidar = _LidarRtx(prim_path=prim_path, name=name)
         return lidar
 
     @staticmethod
@@ -910,13 +973,11 @@ class SensorSuite:
 
     def _create_imu(self, world, name: str, cfg: dict):
         """创建 IMU 传感器"""
-        from isaacsim.sensors.physics import IMUSensor
-
         raw_cfg = cfg["raw_cfg"]
         frequency = raw_cfg.get("frequency", 200)
 
         prim_path = f"{self._sensor_parent_path}/{name}"
-        imu = IMUSensor(
+        imu = _IMUSensor(
             prim_path=prim_path,
             name=name,
             frequency=frequency,

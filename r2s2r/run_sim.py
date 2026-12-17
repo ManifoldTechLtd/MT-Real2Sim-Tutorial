@@ -28,6 +28,11 @@ args = parser.parse_args()
 # ---- 启动 SimulationApp ----
 from isaacsim import SimulationApp
 
+# Isaac Sim 6.2 detection before the app starts: find_spec would import the (missing)
+# legacy parent packages, so probe the extension directory instead.
+_isaac_path = os.environ.get("ISAAC_PATH", "")
+_isaac62 = os.path.isdir(os.path.join(_isaac_path, "exts", "isaacsim.core.experimental.prims"))
+
 config_path = os.path.abspath(args.config)
 # 临时加载 config 获取 headless 设置
 import yaml
@@ -42,10 +47,34 @@ if not headless:
     if win_w and win_h:
         app_settings["width"] = int(win_w)
         app_settings["height"] = int(win_h)
+if _isaac62:
+    # NuRec 场景在 6.2 需要 SPG 渲染路径且多 GPU 关闭（官方 nurec_utils 要求）
+    app_settings["extra_args"] = ["--enable", "omni.rtx.spg",
+                                  "--/renderer/multiGpu/enabled=false"]
 
 simulation_app = SimulationApp(app_settings)
 print(f"[run_sim] SimulationApp started (headless={headless}, "
-      f"window={app_settings.get('width', 'default')}x{app_settings.get('height', 'default')})")
+      f"window={app_settings.get('width', 'default')}x{app_settings.get('height', 'default')}, "
+      f"isaac62={_isaac62})")
+
+if _isaac62:
+    # NuRec 渲染所需扩展（官方 nurec_utils 流程；6.2 起必须显式启用）
+    try:
+        import omni.kit.app
+
+        _em = omni.kit.app.get_app().get_extension_manager()
+        for _ext in ("omni.rtx.spg", "isaacsim.replicator.nurec_utils"):
+            print(f"[run_sim] ext {_ext}: {_em.set_extension_enabled_immediate(_ext, True)}")
+    except Exception as _ext_err:  # noqa: BLE001
+        print(f"[run_sim] nurec extension enable failed: {_ext_err}")
+    # 6.2 明确新建一个 stage（不依赖 Kit 启动时的默认匿名 stage）
+    try:
+        import omni.usd
+
+        omni.usd.get_context().new_stage()
+        print("[run_sim] new stage created (6.2)")
+    except Exception as _ns_err:  # noqa: BLE001
+        print(f"[run_sim] new stage failed: {_ns_err}")
 
 # GUI 模式启用 DLSS 超分辨率 (GPU 加速渲染, 由低分辨率输入上采样):
 #   /rtx/post/aa/op: 3=DLSS (4=DLAA); /rtx/post/dlss/execMode: 0=Performance 1=Balanced 2=Quality 3=Auto
@@ -55,11 +84,15 @@ if not headless:
         import carb
         _rtx_settings = carb.settings.get_settings()
         if bool(_sim_cfg.get("dlss", False)):
+            _dlss_mode = int(_sim_cfg.get("dlss_mode", 0))  # 0=Performance 1=Balanced 2=Quality 3=Auto
+            _dlss_names = {0: "Performance", 1: "Balanced", 2: "Quality", 3: "Auto"}
             _rtx_settings.set("/rtx/post/aa/op", 3)
-            _rtx_settings.set("/rtx/post/dlss/execMode", 0)
-            print("[run_sim] DLSS enabled (mode=Performance)")
+            _rtx_settings.set("/rtx/post/dlss/execMode", max(0, min(3, _dlss_mode)))
+            print(f"[run_sim] DLSS enabled (mode={_dlss_names.get(_dlss_mode, 'Performance')})")
         else:
-            print("[run_sim] DLSS disabled (default AA/TAA)")
+            _aa_op = int(_sim_cfg.get("aa_mode", 3))  # dlss=false 时显式指定 AA: 3=DLSS超分 4=DLAA
+            _rtx_settings.set("/rtx/post/aa/op", max(0, min(4, _aa_op)))
+            print(f"[run_sim] DLSS off, AA op={_aa_op}")
         _mode = str(_sim_cfg.get("render_mode", "")).lower()
         if _mode in ("rt2", "realtimepathtracing", "real-time 2.0"):
             _rtx_settings.set("/rtx/rendermode", "RealTimePathTracing")
@@ -89,6 +122,17 @@ _rt2_pending = (not headless and
 
 # ---- SimulationApp 启动后, 插入项目路径 ----
 _project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def _read_version():
+    try:
+        with open(os.path.join(_project_root, "VERSION")) as f:
+            return f.read().strip()
+    except Exception:
+        return "0.2.0"
+
+
+SIM_VERSION = _read_version()
+print(f"[run_sim] MT-Real2Sim v{SIM_VERSION}", flush=True)
 if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
 
@@ -99,7 +143,7 @@ from pxr import Usd, UsdGeom
 from r2s2r.core.scene_builder import load_config
 from r2s2r.core.robot_factory import build_quadruped_scene, physics_dt_for
 from r2s2r.bridge.tcp_server import TcpBridgeServer
-from r2s2r.core.observation import filter_body_returns, fresh_scan, fresh_camera_frame
+from r2s2r.core.observation import filter_body_returns, fresh_scan, fresh_camera_frame, fill_depth_from_lidar
 from r2s2r.core.log_rate import log_throttled
 
 # ---- 加载配置 ----
@@ -111,6 +155,21 @@ robot_type_env = os.getenv('ROBOT_TYPE')
 if robot_type_env:
     config['quadruped']['robot_type'] = robot_type_env
     print(f"[config] ROBOT_TYPE overridden by env: {robot_type_env}")
+    if robot_type_env == 'robomaster' and 'robomaster' not in config:
+        import yaml as _yaml
+        _rm_path = os.path.join(_project_root, 'r2s2r', 'configs', 'robomaster.yaml')
+        with open(_rm_path) as _f:
+            _rm_cfg = _yaml.safe_load(_f)
+        config['robomaster'] = _rm_cfg.get('robomaster') or {}
+        config.setdefault('sensor_suite', {})['calibration_dir'] = 'calibration/kinematic_car'
+        print(f"[config] robomaster 车型配置已从 robomaster.yaml 补齐 (visual_usd={config['robomaster'].get('visual_usd')})")
+    if robot_type_env in ('robomaster', 'kinematic_car'):
+        config['control'] = {
+            'linear_speed': 0.9,
+            'lateral_speed': 0.0,
+            'yaw_speed': 0.9,
+        }
+        print("[config] 键盘遥控速度覆盖为小车手感: linear=0.9 yaw=0.9")
 
 scene_path_env = os.getenv('SCENE_PATH')
 if scene_path_env:
@@ -131,8 +190,25 @@ if contact_offset_env:
     config.setdefault('scene', {}).setdefault('physics', {})['contact_offset'] = float(contact_offset_env)
     print(f"[config] CONTACT_OFFSET overridden by env: {contact_offset_env}")
 
+# 出生点位姿覆盖 (WebUI 启动控制区: 起点 X/Y/Yaw)
+_spawn_x_env = (os.getenv('SIM_SPAWN_X') or '').strip()
+_spawn_y_env = (os.getenv('SIM_SPAWN_Y') or '').strip()
+if _spawn_x_env:
+    config['quadruped']['position'][0] = float(_spawn_x_env)
+if _spawn_y_env:
+    config['quadruped']['position'][1] = float(_spawn_y_env)
+_spawn_yaw_deg = float((os.getenv('SIM_SPAWN_YAW_DEG') or '').strip() or config['quadruped'].get('yaw_deg', 0.0) or 0.0)
+_spawn_yaw = math.radians(_spawn_yaw_deg)
+if abs(_spawn_yaw) > 1e-6:
+    config['quadruped']['orientation'] = [math.cos(_spawn_yaw / 2.0), 0.0, 0.0, math.sin(_spawn_yaw / 2.0)]
+if _spawn_x_env or _spawn_y_env or abs(_spawn_yaw) > 1e-6:
+    print(f"[config] spawn override: pos={config['quadruped']['position'][:2]} yaw={_spawn_yaw_deg}deg")
+
 # ---- 创建 World ----
-from isaacsim.core.api import World
+try:
+    from isaacsim.core.api import World  # Isaac Sim 5.x
+except ImportError:  # Isaac Sim 6.2: legacy core.api removed, use SimulationManager compat layer
+    from r2s2r.core.isaac_compat import World
 
 physics_dt = physics_dt_for(config["quadruped"].get("robot_type", ""))
 render_hz = float(config.get("simulation", {}).get("render_hz", 50.0))
@@ -154,6 +230,8 @@ world = World(
 )
 if os.getenv('PHYSX_DEVICE'):
     print(f"[config] PHYSX_DEVICE={os.getenv('PHYSX_DEVICE')}")
+else:
+    print("[run_sim] physics device: default (PHYSX_DEVICE unset)")
 
 gpu_dyn_env = (os.getenv('PHYSX_GPU_DYNAMICS') or '').strip()
 if gpu_dyn_env:
@@ -164,12 +242,27 @@ if gpu_dyn_env:
 # ---- 搭建场景 ----
 robot, suite, body_prim_path = build_quadruped_scene(world, config)
 
+if _isaac62:
+    # 官方 NuRec 流程: 打开阶段后、首次渲染同步前调用 setup_for_rendering。
+    # 我们的环境以 USDZ reference 挂在 /World/Environment 下，此时尚未 app.update()。
+    try:
+        from isaacsim.replicator.nurec_utils.rendering_setup import setup_for_rendering
+
+        _nok, _nurec, _spg, _problems = setup_for_rendering(world.stage)
+        print(f"[run_sim] nurec setup ok={_nok} nurec={_nurec} spg={_spg} problems={_problems}")
+    except Exception as _nrec_err:  # noqa: BLE001
+        print(f"[run_sim] nurec setup failed: {_nrec_err}")
+
 # GUI 录制取景相机 (第三人称, 车身刚性绑定): 与 sensor camera1 解耦,
 # 在视口里转动/移动取景相机不会影响 /odin1/image 的车头视角。
 # 函数定义在脚本后部, 因此首个渲染帧惰性创建 (见 on_render_step)。
 _view_cam_wanted = bool(_sim_cfg.get("view_cam", True))
 _view_cam_path = None
 _view_cam_pending = False
+_view_cam_xf_ops = None
+_view_cam_offset = None
+_view_cam_pitch = -22.0
+_view_cam_z = None
 print("[run_sim] Scene built")
 
 # ---- TCP 桥接服务端 ----
@@ -259,7 +352,7 @@ _body_prim = _stage.GetPrimAtPath(body_prim_path)
 # 初始位姿 (用于复位)
 quad_cfg = config["quadruped"]
 _spawn_pos = np.array(quad_cfg.get("position", [0, 0, 0.5]), dtype=np.float32)
-_spawn_ori = np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float32)  # quat (x,y,z,w), 无旋转
+_spawn_ori = np.array([0.0, 0.0, math.sin(_spawn_yaw / 2.0), math.cos(_spawn_yaw / 2.0)], dtype=np.float32)  # quat (x,y,z,w), 纯 yaw
 
 # 控制参数
 _ctrl = config.get("control", {})
@@ -284,6 +377,8 @@ _img_interval = 1.0 / bridge_cfg.get("image_rate", 10)
 _imu_interval = 1.0 / bridge_cfg.get("imu_rate", 50)
 _img_quality = bridge_cfg.get("image_quality", 80)
 _depth_enabled = bool((config.get("sensor_suite") or {}).get("camera_depth", False))
+_latest_pc_world = None
+_latest_body_world = None
 _depth_interval = 1.0 / max(float(bridge_cfg.get("depth_rate", 5) or 5), 0.1)
 _depth_max_mm = int(bridge_cfg.get("depth_max_mm", 20000))
 _last_depth_time = 0.0
@@ -311,34 +406,64 @@ if not math.isfinite(_self_filter_margin) or _self_filter_margin < 0:
 
 
 def _create_view_camera(body_path: str):
-    """GUI 录制取景相机: 挂在车身、后上方看狗头前方, 与 sensor camera1 完全解耦。
+    """GUI 录制取景相机: 两层云台结构。
 
-    视口里用该相机拍摄/自由转动不会移动传感器相机, /odin1/image 永远保持 Odin 车头视角。
+    父节点 /World/view_cam_rig: 每帧只跟机器人 位置+yaw (隔绝机身 roll/pitch);
+    子节点 view_cam: 初始局部 offset/pitch 仅创建时设一次, 之后用户可在视口自由拖动/缩放/俯仰,
+    Isaac 改的是子节点局部 transform, 不会被每帧更新覆盖回弹。
     """
+    global _view_cam_xf_ops, _view_cam_offset, _view_cam_pitch
     from pxr import Gf, UsdGeom
     import omni.usd
     stage = omni.usd.get_context().get_stage()
     if stage is None:
         return None
-    path = f"{body_path}/view_cam"
-    cam = UsdGeom.Camera.Define(stage, path)
+    rig_path = "/World/view_cam_rig"
+    rig = UsdGeom.Xform.Define(stage, rig_path)
+    rig_xf = UsdGeom.Xformable(rig.GetPrim())
+    rig_xf.ClearXformOpOrder()
+    t_op = rig_xf.AddTranslateOp()
+    t_op.Set(Gf.Vec3d(0.0, 0.0, 0.0))
+    o_op = rig_xf.AddOrientOp()
+    o_op.Set(Gf.Quatf(1.0, 0.0, 0.0, 0.0))
+    _view_cam_xf_ops = (t_op, o_op)
+
+    cam_path = f"{rig_path}/view_cam"
+    cam = UsdGeom.Camera.Define(stage, cam_path)
     xf = UsdGeom.Xformable(cam.GetPrim())
     xf.ClearXformOpOrder()
-    xf.AddTranslateOp().Set(Gf.Vec3d(-0.85, 0.0, 0.45))
-    # 相机 -Z 对准车身 +X, +Y 对准车身 +Z, 再向下俯 12° 让车体进入画面
+    offset = _sim_cfg.get("view_cam_offset", [-1.75, 0.0, 1.00])
+    pitch_deg = float(_sim_cfg.get("view_cam_pitch", -22.0))
+    focal_len = float(_sim_cfg.get("view_cam_focal", 16.0))
+    _view_cam_offset = (float(offset[0]), float(offset[1]), float(offset[2]))
+    _view_cam_pitch = pitch_deg
+    xf.AddTranslateOp().Set(Gf.Vec3d(*_view_cam_offset))
     R_base = np.array([[0.0, 0.0, -1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
                       dtype=np.float64)
-    th = np.deg2rad(-12.0)
+    th = np.deg2rad(pitch_deg)
     R_pitch = np.array([[1.0, 0.0, 0.0],
                         [0.0, np.cos(th), -np.sin(th)],
                         [0.0, np.sin(th), np.cos(th)]], dtype=np.float64)
     R = R_base @ R_pitch
     qx, qy, qz, qw = mat3_to_quat(R)
     xf.AddOrientOp().Set(Gf.Quatf(qw, qx, qy, qz))
-    cam.GetFocalLengthAttr().Set(15.0)
+    cam.GetFocalLengthAttr().Set(focal_len)
     cam.GetClippingRangeAttr().Set(Gf.Vec2f(0.05, 1000.0))
-    print(f"[run_sim] view_cam created at {path} (GUI 录制相机, 独立于 sensor camera1)")
-    return path
+    print(f"[run_sim] view_cam created at {cam_path} offset={offset} pitch={pitch_deg} focal={focal_len} (两层云台: rig 跟位置+yaw, 子相机用户可自由调整)")
+    return cam_path
+
+
+def _update_view_camera():
+    """每帧只更新父节点 rig 的 位置+yaw, 绝不碰子节点 view_cam 的任何局部属性。"""
+    global _view_cam_z
+    from pxr import Gf
+    if _view_cam_xf_ops is None or not _body_prim.IsValid():
+        return
+    pos_xy, yaw, z = get_robot_pose(_body_prim)
+    _view_cam_z = z if _view_cam_z is None else 0.85 * _view_cam_z + 0.15 * z
+    t_op, o_op = _view_cam_xf_ops
+    t_op.Set(Gf.Vec3d(float(pos_xy[0]), float(pos_xy[1]), float(_view_cam_z)))
+    o_op.Set(Gf.Quatf(math.cos(yaw / 2.0), 0.0, 0.0, math.sin(yaw / 2.0)))
 
 
 def reset_robot(to_start: bool = False, pose=None):
@@ -353,7 +478,8 @@ def reset_robot(to_start: bool = False, pose=None):
         pose: (x, y, z_or_None, yaw) 任意位姿传送 (ROS2 /sim_set_pose);
               z=None 时使用 0.5m 下落高度
     """
-    global _need_reinit, _previous_pose_sample, _observation_epoch
+    global _need_reinit, _previous_pose_sample, _observation_epoch, _view_cam_z
+    _view_cam_z = None
     _previous_pose_sample = None
     _observation_epoch = world.current_time
     _last_camera_stamps.clear()
@@ -372,11 +498,11 @@ def reset_robot(to_start: bool = False, pose=None):
             x, y, z0, yaw = (float(v) for v in pose)
             z = max(z0 if z0 is not None else 0.5, 0.3)
         elif to_start:
-            # 回起点: 强制 xy + yaw=0
+            # 回起点: 强制 xy + 出生 yaw
             sx, sy, sz = _spawn_pos
             x, y = float(sx), float(sy)
             z = max(float(sz), 0.5)
-            yaw = 0.0
+            yaw = _spawn_yaw
         else:
             # 原地恢复: 保留 xy/yaw, 抬升 z, 清 roll/pitch
             x, y, z = float(pos[0]), float(pos[1]), float(pos[2])
@@ -435,6 +561,7 @@ def on_physics_step(step_size):
 def on_render_step():
     """渲染回调 (~50Hz): TCP 桥接发布 + 指令接收"""
     global _cmd, _frame_count, _last_pose_time, _last_pc_time, _last_img_time, _last_imu_time, _ever_received_ros_cmd, _previous_pose_sample
+    global _latest_pc_world, _latest_body_world
     global _last_scan_warning, _rt2_pending, _view_cam_pending, _last_depth_time
     global _view_cam_wanted, _view_cam_path
 
@@ -445,6 +572,10 @@ def on_render_step():
         _view_cam_path = _create_view_camera(body_prim_path)
         if _view_cam_path:
             _view_cam_pending = True
+
+    # 云台相机每帧跟随 (位置+yaw, 无 roll/pitch 晃动)
+    if _view_cam_path is not None and _view_cam_xf_ops is not None:
+        _update_view_camera()
 
     # 视口就绪后切换 RT2 (一次性; 读回日志确认)
     if _rt2_pending:
@@ -506,7 +637,7 @@ def on_render_step():
     # else: 从未收到 ROS cmd 或 bridge 未连接 → 保留键盘 _cmd
 
     # ---- 发布 POSE ----
-    if now - _last_pose_time + 1e-9 >= _pose_interval and _body_prim.IsValid():
+    if bridge_server.connected and now - _last_pose_time + 1e-9 >= _pose_interval and _body_prim.IsValid():
         mat = get_robot_world_transform(_body_prim)
         x, y, z = mat[0, 3], mat[1, 3], mat[2, 3]
         # 从 3x3 旋转矩阵提取完整四元数 (保留 roll/pitch/yaw)
@@ -522,8 +653,9 @@ def on_render_step():
         _last_pose_time = now
 
     # ---- 发布 POINTCLOUD ----
-    if now - _last_pc_time + 1e-9 >= _pc_interval and suite is not None:
+    if bridge_server.connected and now - _last_pc_time + 1e-9 >= _pc_interval and suite is not None:
         lidar_data = suite.get_data_by_type("lidar")
+        sent_pc = False
         for name, data in lidar_data.items():
             if 'error' in data:
                 if now-_last_scan_warning > 2.0:
@@ -548,10 +680,14 @@ def on_render_step():
                 pose = [*body_world[:3,3].tolist(), *mat3_to_quat(body_world[:3,:3])]
                 bridge_server.send_pointcloud(
                     pc_world, frame_id="map", timestamp=data['measurement_stamp'], body_pose=pose)
-        _last_pc_time = now
+                _latest_pc_world = pc_world
+                _latest_body_world = body_world
+                sent_pc = True
+        if sent_pc:
+            _last_pc_time = now
 
     # ---- 发布 IMAGE (按真实时间节流: 仿真慢于实时时也能保持目标帧率) ----
-    if time.time() - _last_img_time >= _img_interval and suite is not None:
+    if bridge_server.connected and time.time() - _last_img_time >= _img_interval and suite is not None:
         camera_data = suite.get_data_by_type("camera")
         for name, data in camera_data.items():
             if not fresh_camera_frame(data, _last_camera_stamps.get(name, -1),
@@ -570,7 +706,7 @@ def on_render_step():
         _last_img_time = time.time()
 
     # ---- 发布 DEPTH (车头相机同一渲染产品, 真实时间节流) ----
-    if _depth_enabled and time.time() - _last_depth_time >= _depth_interval and suite is not None:
+    if bridge_server.connected and _depth_enabled and time.time() - _last_depth_time >= _depth_interval and suite is not None:
         camera_depth_data = suite.get_data_by_type("camera")
         for name, data in camera_depth_data.items():
             depth = data.get("depth")
@@ -586,14 +722,22 @@ def on_render_step():
                                       _last_depth_stamps.get(name, -1),
                                       now, _observation_epoch):
                 continue
+            intr = suite.camera_intrinsics(name)
+            if _latest_pc_world is not None and _latest_body_world is not None and intr:
+                try:
+                    cam_to_world = _latest_body_world @ suite.sensor_to_body(name)
+                    depth = fill_depth_from_lidar(depth, _latest_pc_world, cam_to_world, intr,
+                                                  max_m=_depth_max_mm / 1000.0)
+                except Exception as _df_err:  # noqa: BLE001 - depth fill best-effort
+                    pass
             bridge_server.send_depth(depth, frame_id=name, timestamp=stamp,
-                                     intrinsics=suite.camera_intrinsics(name),
+                                     intrinsics=intr,
                                      max_mm=_depth_max_mm)
             _last_depth_stamps[name] = stamp
         _last_depth_time = time.time()
 
     # ---- 发布 IMU ----
-    if now - _last_imu_time + 1e-9 >= _imu_interval and suite is not None:
+    if bridge_server.connected and now - _last_imu_time + 1e-9 >= _imu_interval and suite is not None:
         imu_data = suite.get_data_by_type("imu")
         for name, data in imu_data.items():
             lin_acc = data.get("lin_acc")
@@ -671,6 +815,9 @@ def update_keyboard_cmd():
         wz += _yaw_speed
     if _key_state.get(K.E, False):
         wz -= _yaw_speed
+    if (vx == 0.0 and vy == 0.0 and wz == 0.0
+            and bridge_server.connected and _ever_received_ros_cmd):
+        return
     if vx != _cmd[0] or vy != _cmd[1] or wz != _cmd[2]:
         print(f"[run_sim] KB cmd: vx={vx:.1f} vy={vy:.1f} wz={wz:.1f}")
     _cmd[0] = vx
@@ -791,7 +938,21 @@ def main():
             if now_diag - _diag_time >= 5.0:
                 conn_str = 'ROS' if bridge_server.connected else 'NONE'
                 kb_str = 'ON' if _has_keyboard else 'OFF'
-                print(f"[diag] frame={_frame_count} conn={conn_str} kb={kb_str} "
+                sens_str = ''
+                if suite is not None:
+                    try:
+                        _ld = suite.get_data_by_type("lidar")
+                        _n_pc = sum(len(d.get("point_cloud", [])) for d in _ld.values()
+                                    if d.get("point_cloud") is not None)
+                        _cam = suite.get_data_by_type("camera")
+                        _n_img = sum(1 for d in _cam.values()
+                                     if d.get("rgb") is not None and getattr(d["rgb"], "size", 0) > 0)
+                        _imu = suite.get_data_by_type("imu")
+                        _n_imu = sum(1 for d in _imu.values() if d.get("lin_acc") is not None)
+                        sens_str = f" pc={_n_pc} img={_n_img} imu={_n_imu}"
+                    except Exception:  # noqa: BLE001 - diag only
+                        pass
+                print(f"[diag] frame={_frame_count} conn={conn_str} kb={kb_str}{sens_str} "
                       f"cmd=[{_cmd[0]:+.2f},{_cmd[1]:+.2f},{_cmd[2]:+.2f}]")
                 _diag_time = now_diag
 

@@ -18,8 +18,11 @@ def load_config(config_path: str) -> dict:
 
 
 def get_assets_root_path() -> str:
-    """获取 Isaac Sim Nucleus assets 根路径"""
-    from isaacsim.core.utils.nucleus import get_assets_root_path as _get_root
+    """获取 Isaac assets 根路径 (5.1: nucleus 模块; 6.2: storage.native)"""
+    try:
+        from isaacsim.core.utils.nucleus import get_assets_root_path as _get_root
+    except ImportError:
+        from isaacsim.storage.native import get_assets_root_path as _get_root
     return _get_root()
 
 
@@ -59,9 +62,18 @@ def create_lighting(world, cfg: dict = None):
     print(f"  光照: Dome={dome_intensity}, Distant={distant_intensity}, rot={rot}")
 
 
-def create_ground_plane(world, z_offset: float = 0.0):
-    """添加地面"""
+def create_ground_plane(world, z_offset: float = 0.0, invisible: bool = False):
+    """添加地面; invisible=True 时仅保留 PhysX 碰撞, 视觉+RTX 不可见 (避免与 3DGS 地面 z-fighting 穿模)"""
     world.scene.add_default_ground_plane(z_position=z_offset)
+    if invisible:
+        import omni.usd
+        from pxr import UsdGeom
+        stage = omni.usd.get_context().get_stage()
+        if stage is not None:
+            prim = stage.GetPrimAtPath("/World/defaultGroundPlane")
+            if prim and prim.IsValid():
+                UsdGeom.Imageable(prim).MakeInvisible()
+                print("[scene] defaultGroundPlane 已设为 invisible (保留物理碰撞)")
 
 
 def create_environment(world, cfg: dict, physics_cfg: dict = None):
@@ -122,7 +134,7 @@ def create_environment(world, cfg: dict, physics_cfg: dict = None):
     hidden_proxies = {
         prim.GetPath() for prim in Usd.PrimRange(env_prim)
         if keep_collision_invisible and prim.IsA(UsdGeom.Mesh)
-        and prim.HasAPI(UsdPhysics.CollisionAPI)
+        and (prim.HasAPI(UsdPhysics.CollisionAPI) or cfg.get("add_collision", True))
         and UsdGeom.Imageable(prim).ComputeVisibility() == "invisible"
     }
     for prim in Usd.PrimRange(env_prim):
@@ -156,6 +168,60 @@ def create_environment(world, cfg: dict, physics_cfg: dict = None):
                     _apply_physx_sdf(prim, physics_cfg)
 
             mesh_count += 1
+
+    # ---- 碰撞代理（可选）：为扫描网格中的长椅/花坛等“可爬阶梯状”物体加平滑碰撞罩 ----
+    proxies = cfg.get("collision_proxies") or []
+    for i, proxy in enumerate(proxies):
+        ptype = proxy.get("type", "cylinder")
+        if ptype == "ramp":
+            import math as _math
+            x0, y0 = [float(v) for v in proxy["p0"]]
+            x1, y1 = [float(v) for v in proxy["p1"]]
+            width = float(proxy["width"])
+            z0 = float(proxy["z0"]); z1 = float(proxy["z1"])
+            thickness = float(proxy.get("thickness", 0.06))
+            dx, dy = x1 - x0, y1 - y0
+            horiz = _math.hypot(dx, dy); dz = z1 - z0
+            slope_len = _math.hypot(horiz, dz)
+            yaw = _math.atan2(dy, dx)
+            theta = _math.atan2(dz, horiz)
+            nx = -_math.sin(theta) * _math.cos(yaw)
+            ny = -_math.sin(theta) * _math.sin(yaw)
+            nz = _math.cos(theta)
+            mid = ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+            center = (mid[0] - 0.5 * thickness * nx,
+                      mid[1] - 0.5 * thickness * ny,
+                      mid[2] - 0.5 * thickness * nz)
+            cube = UsdGeom.Cube.Define(stage, f"{env_prim_path}/collision_proxy_{i}")
+            cube.GetSizeAttr().Set(1.0)
+            xf = UsdGeom.Xformable(cube)
+            xf.ClearXformOpOrder()
+            xf.AddTranslateOp().Set(Gf.Vec3d(*center))
+            xf.AddRotateZOp().Set(float(_math.degrees(yaw)))
+            xf.AddRotateYOp().Set(float(-_math.degrees(theta)))
+            xf.AddScaleOp().Set(Gf.Vec3d(slope_len, width, thickness))
+            UsdGeom.Imageable(cube.GetPrim()).MakeInvisible()
+            UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
+            print(f"  [proxy] 缓坡 #{i}: ({x0:.2f},{y0:.2f},z{z0:+.2f}) -> ({x1:.2f},{y1:.2f},z{z1:+.2f})"
+                  f" 坡角={_math.degrees(theta):.1f}° 宽={width:.2f} 长={slope_len:.2f}")
+            continue
+        if ptype != "cylinder":
+            print(f"  [proxy] 跳过未知类型 {ptype}")
+            continue
+        cx, cy = [float(v) for v in proxy["center"]]
+        radius = float(proxy["radius"])
+        z_min = float(proxy.get("z_min", 0.0))
+        z_max = float(proxy.get("z_max", 0.5))
+        cyl = UsdGeom.Cylinder.Define(stage, f"{env_prim_path}/collision_proxy_{i}")
+        cyl.GetRadiusAttr().Set(radius)
+        cyl.GetHeightAttr().Set(max(z_max - z_min, 0.05))
+        cyl.GetAxisAttr().Set("Z")
+        xf = UsdGeom.Xformable(cyl)
+        xf.ClearXformOpOrder()
+        xf.AddTranslateOp().Set(Gf.Vec3d(cx, cy, (z_min + z_max) / 2.0))
+        UsdGeom.Imageable(cyl.GetPrim()).MakeInvisible()
+        UsdPhysics.CollisionAPI.Apply(cyl.GetPrim())
+        print(f"  [proxy] 圆柱碰撞罩 #{i}: center=({cx:.2f},{cy:.2f}) r={radius:.2f} z[{z_min:.2f},{z_max:.2f}]")
 
     col_desc = col_approx
     if contact_offset is not None:

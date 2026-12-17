@@ -1,0 +1,30 @@
+# ========================================
+# 隔离鱼眼测试外参 — odin1_fisheye_test
+# ========================================
+# 复制自 calibration/odin1_go2/extrinsics.yaml（Go2 头顶安装），
+# 仅 camera1 内参指向本目录的 fishpoly 测试副本；lidar 仍引用原 odin1 标定。
+# 约定: translation 米; rotation [w,x,y,z] Hamilton scalar-first;
+#       mount_extrinsics = T_body_rimu, sensors extrinsics = T_rimu_sensor。
+
+ref_imu:
+  name: imu_center
+  frequency: 200
+  mount_extrinsics:
+    translation: [0.313012319746, -0.024932621673, 0.085963432621]
+    rotation: [0.999952424988, -0.008260020031, -0.002110005117, -0.004740011495]
+
+sensors:
+  camera1:
+    enabled: true
+    type: camera
+    intrinsics_file: "intrinsics_camera1.yaml"
+    extrinsics:                              # T_rimu_camera1
+      translation: [0.009953, 0.031194, 0.018085]
+      rotation: [0.99998, 0.00011, 0.00469, -0.00373]
+
+  lidar1:
+    type: lidar
+    intrinsics_file: "../odin1/intrinsics_lidar1.yaml"
+    extrinsics:                              # T_rimu_lidar1
+      translation: [-0.02810, 0.02410, 0.03456]
+      rotation: [0.99995, 0.00826, 0.00211, 0.00474]

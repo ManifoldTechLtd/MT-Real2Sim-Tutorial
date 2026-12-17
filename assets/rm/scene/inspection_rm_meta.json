@@ -1,0 +1,23 @@
+{
+  "resolution": 0.05,
+  "width": 625,
+  "height": 361,
+  "origin": [
+    -8.7294921875,
+    -6.8796539306640625
+  ],
+  "floor_z": -0.33899998664855957,
+  "scene_position_z": 0.33899998664855957,
+  "spawn_xy": [
+    13.595507812500003,
+    1.9453460693359386
+  ],
+  "occupied_cells": 14606,
+  "free_cells": 174508,
+  "unknown_cells": 36511,
+  "elapsed_sec": 6.2,
+  "name": "inspection_rm",
+  "usdz": "out/inspection_rm.usdz",
+  "mesh": "mesh/mesh.ply",
+  "pcd": "cloud_map.pcd"
+}

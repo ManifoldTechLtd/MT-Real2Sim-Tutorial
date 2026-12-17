@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仿真机器人控制台 · MT-Real2Sim</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c1118; color: #d6dde6; font: 14px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
+  h2 { font-size: 14px; margin: 0 0 10px; color: #8fb3d9; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 16px; }
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
+         border-bottom: 1px solid #223041; padding-bottom: 10px; }
+  .top .spacer { flex: 1; }
+  .muted { color: #7d8894; font-size: 12px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: #131a24; border: 1px solid #24303f; border-radius: 10px; padding: 14px;
+          box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8a97a5; }
+  .dot.on { background: #ff5252; box-shadow: 0 0 6px #ff5252; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  .ok { background: #143d2b; color: #58d68d; }
+  .warn { background: #4a3b12; color: #f2c14e; }
+  .bad { background: #4d1d1d; color: #ff8080; }
+  .idle { background: #2a3440; color: #a8b3bf; }
+  .kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 14px; font-size: 13px; }
+  .kv b { color: #9fb2c4; font-weight: 500; }
+  button, select, input {
+    background: #1b2530; color: #d6dde6; border: 1px solid #33435a; border-radius: 6px;
+    height: 32px; padding: 0 10px; font-size: 13px; line-height: 1; font-family: inherit;
+    vertical-align: middle;
+  }
+  input::placeholder { color: #5b6875; }
+  input:focus, select:focus, button:focus { outline: none; border-color: #1f6feb; }
+  button { cursor: pointer; transition: filter .12s; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; font-weight: 600; }
+  button.danger { background: #6b2b2b; border-color: #8a3a3a; }
+  button.small { height: 26px; padding: 0 8px; font-size: 12px; }
+  button:hover { filter: brightness(1.2); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .row label { color: #8b98a6; font-size: 12px; white-space: nowrap; }
+  .formgrid { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin: 8px 0; }
+  .formgrid label { color: #8b98a6; font-size: 12px; text-align: right; white-space: nowrap; }
+  .formgrid .wide { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #24303d; vertical-align: top; }
+  th { color: #8b98a6; font-weight: 500; }
+  pre { background: #0b1119; border: 1px solid #223041; border-radius: 8px; padding: 10px; max-height: 320px; overflow: auto; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+  .scrollbox { max-height: 240px; overflow-y: auto; padding-right: 4px; }
+  .scrollbox::-webkit-scrollbar, .filelist::-webkit-scrollbar, pre::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scrollbox::-webkit-scrollbar-thumb, .filelist::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb { background: #33435a; border-radius: 3px; }
+  .scrollbox::-webkit-scrollbar-track, .filelist::-webkit-scrollbar-track, pre::-webkit-scrollbar-track { background: transparent; }
+  .banner { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .banner.bad { background: #3b1a1a; border: 1px solid #7a3030; color: #ffb4b4; }
+  .filelist { max-height: 150px; overflow: auto; border: 1px solid #2a3644; border-radius: 6px; margin-top: 4px; }
+  .filelist div { padding: 3px 8px; cursor: pointer; font-size: 12px; }
+  .filelist div:hover { background: #213144; }
+  .filelist .dir { color: #79b8ff; }
+  .pill { font-size: 11px; border: 1px solid #334355; border-radius: 10px; padding: 1px 7px; color: #9fb2c4; }
+  .zone { padding: 6px 8px; border-radius: 6px; margin: 6px 0; }
+  .zone.edit { border: 1px solid #444; }
+  .zone.exec { border: 1px solid #2a5b2a; }
+  .toast { position: fixed; right: 16px; bottom: 16px; background: #1f6feb; color: #fff; padding: 10px 14px; border-radius: 8px; display: none; max-width: 420px; font-size: 13px; z-index: 9; }
+  .langbtn { height: 30px; padding: 0 12px; font-size: 12px; border-radius: 15px; background: #223041; border-color: #3a4c63; }
+  .rec-status { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #24303f; border-radius: 6px; background: #10161f; margin: 6px 0; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <img src="/asset/logo.jpg" alt="ManifoldTech" style="height:28px;border-radius:4px">
+    <h1 data-i18n="appTitle">仿真机器人控制台</h1>
+    <span class="badge ok" id="appVersion">v0.2.0</span>
+    <span class="muted" id="ts"></span>
+    <span class="pill" id="launchInfo"></span>
+    <span class="spacer"></span>
+    <button class="langbtn" id="langBtn" onclick="toggleLang()">EN</button>
+  </div>
+
+  <div id="freezeBanner" class="banner bad" style="display:none" data-i18n="freezeBanner">
+    ⚠ 检测到仿真主循环冻结（帧计数 &gt;30s 未增长）。系统已自动取证（Python 全线程堆栈 + Kit 日志 + GPU 快照，见下方事件记录中的证据包路径）。建议「重启」。
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 data-i18n="gpuStatus">GPU 状态</h2>
+      <div class="kv" id="gpu"></div>
+    </div>
+    <div class="card">
+      <h2><span data-i18n="simStatus">仿真状态</span> <span id="simBadge" class="badge idle">-</span></h2>
+      <div class="kv" id="sim"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="launchCtl">启动控制</h2>
+      <div class="formgrid">
+        <label data-i18n="scene">场景</label><select id="scene"></select>
+        <label data-i18n="robot">机器人</label>
+        <select id="robot">
+          <option value="go2" data-i18n="robotGo2">Go2（Odin1 四足）</option>
+          <option value="robomaster" data-i18n="robotRm">RoboMaster（差速车）</option>
+          <option value="kinematic_car" data-i18n="robotKc">kinematic_car（运动学车）</option>
+          <option value="spot">Spot</option>
+        </select>
+        <label data-i18n="mode">模式</label>
+        <select id="mode">
+          <option value="teleop" data-i18n="modeTeleop">遥控（GUI 键盘 / cmd_vel）</option>
+          <option value="ons2" data-i18n="modeOns2">ONS2 导航（航点）</option>
+        </select>
+        <label data-i18n="spawn">起点</label>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap">
+          <input id="spawnX" data-i18n-ph="spawnXPh" placeholder="X(默认)" style="width:78px">
+          <input id="spawnY" data-i18n-ph="spawnYPh" placeholder="Y(默认)" style="width:78px">
+          <input id="spawnYaw" placeholder="Yaw(°)" style="width:66px">
+          <button type="button" class="small" onclick="fillSpawnFromLastWp()" data-i18n="fillLastWp">填入最后选点</button>
+          <button type="button" class="small" onclick="clearSpawn()" data-i18n="clearBtn">清空</button>
+        </div>
+      </div>
+      <div class="muted" data-i18n="spawnNote">备注：可通过下方地图选点选择一个想要的起点（拖动定朝向），再点「填入最后选点」或手动填入此处来控制启动；留空则使用场景默认起点。</div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" onclick="doLaunch()" data-i18n="btnLaunch">一键启动</button>
+        <button onclick="doStop()" data-i18n="btnStop">停止</button>
+        <button onclick="doRestart()" data-i18n="btnRestart">重启</button>
+        <button onclick="doTeleport()" data-i18n="btnTeleport">传送回起点</button>
+      </div>
+      <div class="muted" data-i18n="launchNote">启动 = 停旧栈 → 起仿真 → 等传感器 → 起桥接 →（ONS2 模式再启导航栈）。启动需 1–5 分钟（NuRec 加载）。</div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="recording">录制</h2>
+      <div class="rec-status"><span class="dot" id="bagDot"></span><span id="bagStatusText">-</span></div>
+      <div class="row">
+        <label data-i18n="bagName">bag 名称</label><input id="bagName" placeholder="rm_demo_01" style="width:130px">
+      </div>
+      <div class="row">
+        <label data-i18n="saveDir">保存目录</label><input id="bagDir" style="flex:1; min-width:180px">
+        <button class="small" onclick="pickRecDir('bag')" data-i18n="browse">浏览</button>
+        <button class="small primary" id="bagStartBtn" onclick="recordCtl('bag','start')" data-i18n="startBag">开始录 bag</button>
+        <button class="small" id="bagStopBtn" onclick="recordCtl('bag','stop')" data-i18n="btnStop2">停止</button>
+      </div>
+      <div class="rec-status"><span class="dot" id="videoDot"></span><span id="videoStatusText">-</span></div>
+      <div class="row">
+        <label data-i18n="videoName">视频名称</label><input id="videoName" placeholder="rm_demo_01" style="width:130px">
+      </div>
+      <div class="row">
+        <label data-i18n="saveDir2">保存目录</label><input id="videoDir" style="flex:1; min-width:180px">
+        <button class="small" onclick="pickRecDir('video')" data-i18n="browse2">浏览</button>
+        <button class="small primary" id="videoStartBtn" onclick="recordCtl('video','start')" data-i18n="startVideo">开始录屏</button>
+        <button class="small" id="videoStopBtn" onclick="recordCtl('video','stop')" data-i18n="btnStop3">停止</button>
+      </div>
+      <div class="muted" data-i18n="recNote">bag → .mcap；视频 → .mp4（直接抓 Isaac 窗口，fps 15）。视口相机菜单切 camera1 / view_cam 即改拍摄视角。</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2 data-i18n="wpTitle">航点任务（地图选点 · 替代 Foxglove 与终端控制台）</h2>
+    <div class="row zone edit">
+      <span class="muted" style="font-weight:bold" data-i18n="editZone">编辑区</span>
+      <button type="button" class="small" onclick="loadMap()" data-i18n="loadMap">加载/刷新地图</button>
+      <input type="checkbox" id="pickMode" checked style="display:none">
+      <button type="button" id="pickToggle" class="primary" onclick="togglePick()">✚ 标点模式：开</button>
+      <label data-i18n="dwell">默认停留(s)</label><input id="dwellDefault" value="2.0" style="width:50px">
+      <button type="button" class="small" onclick="clearWps()" data-i18n="clearWps">清空航点</button>
+    </div>
+    <div class="muted" style="margin:2px 0 8px" data-i18n="pickNote">标点模式开启时：左键点击地图添加航点（拖动即设定朝向）；拖动已有箭头可微调朝向；黄色箭头=航点，青色箭头=机器人当前位置。</div>
+    <div class="row zone exec">
+      <span class="muted" style="font-weight:bold" data-i18n="execZone">执行区</span>
+      <button type="button" id="startMultiBtn" class="primary" onclick="startMulti()">开始连续任务 (0)</button>
+      <button type="button" id="startSingleBtn" onclick="startSingle()" data-i18n="startSingle">仅执行最后一点</button>
+      <button type="button" onclick="missionCtl('pause')" data-i18n="pause">暂停</button>
+      <button type="button" onclick="missionCtl('resume')" data-i18n="resume">继续</button>
+      <button type="button" onclick="missionCtl('cancel')" data-i18n="cancel">取消</button>
+      <button type="button" onclick="missionCtl('return_home')" data-i18n="returnHome">回原点</button>
+      <button type="button" class="danger" onclick="missionCtl('reset')" data-i18n="reset">复位(清任务)</button>
+      <span class="pill" id="missionState">-</span>
+    </div>
+    <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+      <canvas id="mapCanvas" width="760" height="480"
+              style="background:#0b1119;border:1px solid #223041;border-radius:8px;max-width:100%;touch-action:none"></canvas>
+      <div style="min-width:270px;flex:1">
+        <div class="muted" id="mapInfo" data-i18n="noMap">未加载地图</div>
+        <table><thead><tr><th data-i18n="colPoint">点</th><th>x / y</th><th>yaw(°)</th><th data-i18n="colDwell">停留(s)</th><th></th></tr></thead>
+          <tbody id="wpList"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2 data-i18n="batchTitle">批量转换（地图包一键全转）</h2>
+    <div class="row"><label data-i18n="rootDir">根目录</label><input id="batchRoot" style="flex:1"
+        value="" placeholder="/path/to/map-pack" readonly>
+      <button class="small" onclick="pickBatchRoot()" data-i18n="browse3">浏览</button>
+      <button class="small" onclick="scanBatch()" data-i18n="scanBtn">扫描识别</button>
+      <button class="primary" onclick="startBatch()" data-i18n="startBatchBtn">开始批量转换</button>
+    </div>
+    <table><thead><tr><th><input type="checkbox" id="batchAll" checked onchange="toggleBatchAll(this)"></th>
+      <th data-i18n="colDataset">数据集</th><th data-i18n="colSceneName">场景名(可改)</th><th data-i18n="colSize">大小 3dgs/mesh/pcd (MB)</th></tr></thead>
+      <tbody id="batchList"></tbody></table>
+  </div>
+
+  <div class="grid" style="margin-top:12px">
+    <div class="card">
+      <h2 data-i18n="tasksTitle">任务进度</h2>
+      <div id="tasks" class="muted scrollbox" data-i18n="noTasks">暂无任务</div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="eventsTitle">事件记录（每次启动 / 停止 / 冻结均留痕）</h2>
+      <div class="scrollbox">
+        <table><thead><tr><th data-i18n="colTime">时间</th><th data-i18n="colType">类型</th><th data-i18n="colContent">内容</th></tr></thead><tbody id="events"></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="logsTitle">日志查看</h2>
+      <div class="row">
+        <select id="logTarget">
+          <option value="sim" data-i18n="logSim">仿真（isaac62）</option>
+          <option value="bridge" data-i18n="logBridge">ROS2 桥接</option>
+          <option value="ons2">ONS2</option>
+        </select>
+        <button class="small" onclick="loadLogs()" data-i18n="refresh">刷新</button>
+      </div>
+      <pre id="logs" data-i18n="logsHint">（点击刷新）</pre>
+    </div>
+  </div>
+</div>
+<div id="fbModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:20">
+  <div class="card" style="max-width:780px; margin:6vh auto; display:flex; flex-direction:column; max-height:82vh">
+    <div class="row"><b id="fbTitle">选择文件</b>
+      <select id="fbRoots" onchange="fbGo(this.value)"></select>
+      <input id="fbPath" style="flex:1" onkeydown="if(event.key==='Enter') fbGo(this.value)">
+      <button class="small" onclick="fbGo(document.getElementById('fbPath').value)" data-i18n="goBtn">转到</button>
+      <button class="small" id="fbPickDir" onclick="fbPickDir()" style="display:none" data-i18n="pickThisDir">选择当前文件夹</button>
+      <button class="small" onclick="fbClose()">✕</button>
+    </div>
+    <div class="filelist" id="fbList" style="display:block; max-height:56vh"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------------- i18n ----------------
+const I18N = {
+  zh: {
+    appTitle: '仿真机器人控制台',
+    freezeBanner: '⚠ 检测到仿真主循环冻结（帧计数 >30s 未增长）。系统已自动取证（Python 全线程堆栈 + Kit 日志 + GPU 快照，见下方事件记录中的证据包路径）。建议「重启」。',
+    gpuStatus: 'GPU 状态', simStatus: '仿真状态', launchCtl: '启动控制',
+    scene: '场景', robot: '机器人', mode: '模式', spawn: '起点',
+    robotGo2: 'Go2（Odin1 四足）', robotRm: 'RoboMaster（差速车）', robotKc: 'kinematic_car（运动学车）',
+    modeTeleop: '遥控（GUI 键盘 / cmd_vel）', modeOns2: 'ONS2 导航（航点）',
+    spawnXPh: 'X(默认)', spawnYPh: 'Y(默认)',
+    fillLastWp: '填入最后选点', clearBtn: '清空',
+    spawnNote: '备注：可通过下方地图选点选择一个想要的起点（拖动定朝向），再点「填入最后选点」或手动填入此处来控制启动；留空则使用场景默认起点。',
+    btnLaunch: '一键启动', btnStop: '停止', btnRestart: '重启', btnTeleport: '传送回起点',
+    btnStop2: '停止', btnStop3: '停止', browse: '浏览', browse2: '浏览', browse3: '浏览',
+    launchNote: '启动 = 停旧栈 → 起仿真 → 等传感器 → 起桥接 →（ONS2 模式再启导航栈）。启动需 1–5 分钟（NuRec 加载）。',
+    recording: '录制', bagName: 'bag 名称', videoName: '视频名称', saveDir: '保存目录', saveDir2: '保存目录',
+    startBag: '开始录 bag', startVideo: '开始录屏',
+    recNote: 'bag → .mcap；视频 → .mp4（直接抓 Isaac 窗口，fps 15）。视口相机菜单切 camera1 / view_cam 即改拍摄视角。',
+    wpTitle: '航点任务（地图选点 · 替代 Foxglove 与终端控制台）',
+    editZone: '编辑区', execZone: '执行区', loadMap: '加载/刷新地图', dwell: '默认停留(s)', clearWps: '清空航点',
+    pickNote: '标点模式开启时：左键点击地图添加航点（拖动即设定朝向）；拖动已有箭头可微调朝向；黄色箭头=航点，青色箭头=机器人当前位置。',
+    startSingle: '仅执行最后一点', pause: '暂停', resume: '继续', cancel: '取消', returnHome: '回原点', reset: '复位(清任务)',
+    noMap: '未加载地图', colPoint: '点', colDwell: '停留(s)',
+    batchTitle: '批量转换（地图包一键全转）', rootDir: '根目录', scanBtn: '扫描识别', startBatchBtn: '开始批量转换',
+    colDataset: '数据集', colSceneName: '场景名(可改)', colSize: '大小 3dgs/mesh/pcd (MB)',
+    tasksTitle: '任务进度', noTasks: '暂无任务',
+    eventsTitle: '事件记录（每次启动 / 停止 / 冻结均留痕）', colTime: '时间', colType: '类型', colContent: '内容',
+    logsTitle: '日志查看', logSim: '仿真（isaac62）', logBridge: 'ROS2 桥接', refresh: '刷新', logsHint: '（点击刷新）',
+    goBtn: '转到', pickThisDir: '选择当前文件夹',
+    // dynamic
+    pickOn: '✚ 标点模式：开', pickOff: '✚ 标点模式：关',
+    pickHintOn: '开（左键点击加点，拖动定朝向；拖已有箭头可调朝向）', pickHintOff: '关',
+    canvasLabel: '标点模式: ',
+    robotLabel: '机器人', newWpLabel: '新航点',
+    badgeNormal: '正常', badgeStarting: '启动中', badgeFrozen: '冻结', badgeStopped: '已停止', badgeError: '异常',
+    bagIdle: 'bag 空闲', videoIdle: '录屏空闲',
+    bagRecording: 'bag 录制中', videoRecording: '录屏中',
+    mapNotLoaded: '地图未加载',
+    pickModeOff: '标点模式已关闭：点击「✚ 标点模式」按钮开启',
+    dragCancelled: '已取消本次拖拽标点',
+    yawUpdated: '已更新 {name} 朝向：{deg}°',
+    wpAdded: '已添加 {name}：x={x}, y={y}, yaw={deg}°',
+    tooFrequent: '操作太频繁，请稍候',
+    noWpsMulti: '还没有航点：已开启标点模式，请在地图上点击选点（可拖出朝向）',
+    noWpsSingle: '还没有航点：先在地图上点选一个目标点，再点「仅执行最后一点」',
+    multiStarted: '已开始连续任务（{n} 个航点）',
+    singleSent: '单点任务已下发：{name}',
+    sendFailed: '下发失败：{err}',
+    ctlDone: '{action} 已执行',
+    ctlFailed: '执行失败：{err}',
+    missionIdle: '未启动',
+    startMultiLabel: '开始连续任务 ({n})',
+    noNavMap: '（无导航地图）',
+    needWpFirst: '请先通过地图选点添加至少一个航点',
+    spawnFilled: '已填入最后选点作为启动起点',
+    needScene: '请先选择场景',
+    launchSubmitted: '启动任务已提交：{scene}',
+    failedPrefix: '失败：{err}',
+    stoppedOk: '已停止',
+    restartInfo: '按上次配置重启：{scene}',
+    teleportSent: '已发送回起点指令',
+    taskDone: '✅ 完成', taskFailed: '❌ 失败', taskRunning: '⏳ 进行中',
+    scanHint: '点击「扫描识别」自动识别目录中的 (3DGS, mesh, pcd) 数据组',
+    noDataset: '未识别到完整数据集（需要 3DGS ply + mesh ply + pcd）',
+    needCheck: '请先勾选要转换的数据集',
+    badName: '场景名不合法: {name}（仅小写字母/数字/下划线）',
+    batchSubmitted: '批量转换已提交（{n} 个）',
+    submitFailed: '提交失败',
+    outDir: '输出目录', mapDir: '地图目录(可手改PGM)', cfgDir: '配置目录',
+    mapNote: '（编辑 PGM 去噪后重启仿真生效）',
+    evidence: '证据包：',
+    opened: '已打开: {p}', openFailed: '打开失败: {err}',
+    gpuModel: '型号', gpuUtil: '利用率', gpuMem: '显存', gpuTemp: '温度/功耗', gpuThrottle: '降频', none: '无',
+    driver: '驱动',
+    frameCount: '帧计数', sensors: '传感器', connLabel: '桥连接', launchCfg: '启动配置',
+    parentDir: '..（上级目录）', noMatchFiles: '（无匹配文件）',
+    pickFile: '选择文件', pickFolder: '选择文件夹', pickDataRoot: '选择数据根目录',
+    batchEmptyHint: '',
+    delete: '删',
+  },
+  en: {
+    appTitle: 'Simulation Robot Console',
+    freezeBanner: '⚠ Sim main loop frozen (frame count stagnant >30s). Evidence captured automatically (Python thread stacks + Kit log + GPU snapshot — see evidence dir in event log below). Restart recommended.',
+    gpuStatus: 'GPU Status', simStatus: 'Sim Status', launchCtl: 'Launch Control',
+    scene: 'Scene', robot: 'Robot', mode: 'Mode', spawn: 'Spawn',
+    robotGo2: 'Go2 (Odin1 quadruped)', robotRm: 'RoboMaster (diff-drive)', robotKc: 'kinematic_car',
+    modeTeleop: 'Teleop (GUI keys / cmd_vel)', modeOns2: 'ONS2 Navigation (waypoints)',
+    spawnXPh: 'X (default)', spawnYPh: 'Y (default)',
+    fillLastWp: 'Use Last Waypoint', clearBtn: 'Clear',
+    spawnNote: 'Note: pick a spawn point on the map below (drag to set heading), then click "Use Last Waypoint" or fill in manually; leave empty to use the scene default.',
+    btnLaunch: 'Launch', btnStop: 'Stop', btnRestart: 'Restart', btnTeleport: 'Teleport to Spawn',
+    btnStop2: 'Stop', btnStop3: 'Stop', browse: 'Browse', browse2: 'Browse', browse3: 'Browse',
+    launchNote: 'Launch = stop old stack → start sim → wait sensors → start bridge → (ONS2 mode: nav stack). Takes 1–5 min (NuRec loading).',
+    recording: 'Recording', bagName: 'bag name', videoName: 'video name', saveDir: 'Save dir', saveDir2: 'Save dir',
+    startBag: 'Record bag', startVideo: 'Record video',
+    recNote: 'bag → .mcap; video → .mp4 (captures Isaac window directly, 15 fps). Switch viewport camera menu between camera1 / view_cam to change the view.',
+    wpTitle: 'Waypoint Missions (map picking · replaces Foxglove & terminal console)',
+    editZone: 'EDIT', execZone: 'EXECUTE', loadMap: 'Load/Refresh Map', dwell: 'Default dwell(s)', clearWps: 'Clear Waypoints',
+    pickNote: 'When pick mode is on: left-click map to add a waypoint (drag to set heading); drag existing arrows to adjust; yellow arrows = waypoints, cyan arrow = robot.',
+    startSingle: 'Run Last Point Only', pause: 'Pause', resume: 'Resume', cancel: 'Cancel', returnHome: 'Return Home', reset: 'Reset (clear)',
+    noMap: 'Map not loaded', colPoint: 'Pt', colDwell: 'dwell(s)',
+    batchTitle: 'Batch Conversion (one-click for whole map pack)', rootDir: 'Root dir', scanBtn: 'Scan', startBatchBtn: 'Start Batch',
+    colDataset: 'Dataset', colSceneName: 'Scene name (editable)', colSize: 'Size 3dgs/mesh/pcd (MB)',
+    tasksTitle: 'Task Progress', noTasks: 'No tasks',
+    eventsTitle: 'Event Log (every launch / stop / freeze is recorded)', colTime: 'Time', colType: 'Type', colContent: 'Content',
+    logsTitle: 'Logs', logSim: 'Sim (isaac62)', logBridge: 'ROS2 Bridge', refresh: 'Refresh', logsHint: '(click refresh)',
+    goBtn: 'Go', pickThisDir: 'Pick this folder',
+    pickOn: '✚ Pick mode: ON', pickOff: '✚ Pick mode: OFF',
+    pickHintOn: 'ON (left-click to add, drag to set heading; drag existing arrows to adjust)', pickHintOff: 'OFF',
+    canvasLabel: 'Pick mode: ',
+    robotLabel: 'Robot', newWpLabel: 'New waypoint',
+    badgeNormal: 'normal', badgeStarting: 'starting', badgeFrozen: 'frozen', badgeStopped: 'stopped', badgeError: 'error',
+    bagIdle: 'bag idle', videoIdle: 'video idle',
+    bagRecording: 'recording bag', videoRecording: 'recording video',
+    mapNotLoaded: 'Map not loaded',
+    pickModeOff: 'Pick mode is off: click the "✚ Pick mode" button to enable',
+    dragCancelled: 'Drag cancelled',
+    yawUpdated: 'Updated {name} heading: {deg}°',
+    wpAdded: 'Added {name}: x={x}, y={y}, yaw={deg}°',
+    tooFrequent: 'Too frequent, please wait',
+    noWpsMulti: 'No waypoints yet: pick mode enabled — click on the map (drag for heading)',
+    noWpsSingle: 'No waypoints yet: pick a target point on the map first, then click "Run Last Point Only"',
+    multiStarted: 'Continuous mission started ({n} waypoints)',
+    singleSent: 'Single-point mission sent: {name}',
+    sendFailed: 'Send failed: {err}',
+    ctlDone: '{action} executed',
+    ctlFailed: 'Failed: {err}',
+    missionIdle: 'not started',
+    startMultiLabel: 'Start Continuous Mission ({n})',
+    noNavMap: ' (no nav map)',
+    needWpFirst: 'Add at least one waypoint on the map first',
+    spawnFilled: 'Last waypoint filled as spawn point',
+    needScene: 'Select a scene first',
+    launchSubmitted: 'Launch task submitted: {scene}',
+    failedPrefix: 'Failed: {err}',
+    stoppedOk: 'Stopped',
+    restartInfo: 'Restarting with last config: {scene}',
+    teleportSent: 'Teleport-to-spawn command sent',
+    taskDone: '✅ done', taskFailed: '❌ failed', taskRunning: '⏳ running',
+    scanHint: 'Click "Scan" to auto-detect (3DGS, mesh, pcd) dataset groups',
+    noDataset: 'No complete dataset found (needs 3DGS ply + mesh ply + pcd)',
+    needCheck: 'Check at least one dataset first',
+    badName: 'Invalid scene name: {name} (lowercase letters/digits/underscore only)',
+    batchSubmitted: 'Batch conversion submitted ({n} items)',
+    submitFailed: 'Submit failed',
+    outDir: 'Output dir', mapDir: 'Map dir (edit PGM)', cfgDir: 'Config dir',
+    mapNote: ' (edit PGM to denoise, restart sim to apply)',
+    evidence: 'evidence: ',
+    opened: 'Opened: {p}', openFailed: 'Open failed: {err}',
+    gpuModel: 'Model', gpuUtil: 'Utilization', gpuMem: 'Memory', gpuTemp: 'Temp/Power', gpuThrottle: 'Throttle', none: 'none',
+    driver: 'driver',
+    frameCount: 'Frame', sensors: 'Sensors', connLabel: 'Bridge', launchCfg: 'Launch config',
+    parentDir: '.. (parent)', noMatchFiles: '(no matching files)',
+    pickFile: 'Pick file', pickFolder: 'Pick folder', pickDataRoot: 'Pick data root directory',
+    batchEmptyHint: '',
+    delete: 'del',
+  }
+};
+let LANG = localStorage.getItem('consoleLang') || 'zh';
+function t(key, vars) {
+  let s = (I18N[LANG] && I18N[LANG][key]) || I18N.zh[key] || key;
+  if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]);
+  return s;
+}
+function applyI18n() {
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  $('langBtn').textContent = LANG === 'zh' ? 'EN' : '中文';
+  const btn = $('pickToggle');
+  btn.textContent = $('pickMode').checked ? t('pickOn') : t('pickOff');
+  updateMissionButtons();
+  if ($('batchList') && !$('batchList').children.length)
+    $('batchList').innerHTML = `<tr><td colspan="4" class="muted">${t('scanHint')}</td></tr>`;
+  drawAll();
+}
+function toggleLang() {
+  LANG = LANG === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('consoleLang', LANG);
+  applyI18n();
+  pollStatus(); pollTasks();
+}
+
+// ---------------- 航点任务（地图选点） ----------------
+let MAP = null, WPS = [], robotPose = null, pickStart = null, pickCurrent = null;
+let dragMode = null, yawIndex = -1, cursorWorld = null, lastAdded = -1;
+const cv = () => $('mapCanvas');
+
+function worldToPx(x, y) {
+  const scale = cv().width / MAP.width;
+  const col = (x - MAP.origin[0]) / MAP.resolution - 0.5;
+  const row = (MAP.height - 1) - ((y - MAP.origin[1]) / MAP.resolution - 0.5);
+  return [col * scale, row * scale];
+}
+function pxToWorld(px, py) {
+  const scale = cv().width / MAP.width;
+  const col = px / scale, row = py / scale;
+  return [
+    MAP.origin[0] + (col + 0.5) * MAP.resolution,
+    MAP.origin[1] + ((MAP.height - 1 - row) + 0.5) * MAP.resolution,
+  ];
+}
+function yawFromDrag(x0, y0, x1, y1) {
+  return Math.atan2(-(y1 - y0), x1 - x0);
+}
+async function loadMap() {
+  const scene = $('scene').value;
+  const r = await api('/api/map' + (scene ? '?scene=' + encodeURIComponent(scene) : ''));
+  if (r.error || !r.png_base64) { $('mapInfo').textContent = r.error || t('noMap'); return; }
+  MAP = r;
+  MAP.img = new Image();
+  MAP.img.onload = drawAll;
+  MAP.img.src = 'data:image/png;base64,' + MAP.png_base64;
+  $('mapInfo').textContent = `${r.image} · ${r.width}×${r.height} · ${r.resolution}m/px · origin (${r.origin[0].toFixed(2)}, ${r.origin[1].toFixed(2)})`;
+}
+function togglePick() {
+  const cb = $('pickMode');
+  cb.checked = !cb.checked;
+  const btn = $('pickToggle');
+  btn.textContent = cb.checked ? t('pickOn') : t('pickOff');
+  btn.className = cb.checked ? 'primary' : '';
+  drawAll();
+}
+function drawArrow(ctx, px, py, yaw, color, size, label, yawDeg, highlight) {
+  if (highlight) {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+  const ax = px + Math.cos(yaw) * size, ay = py - Math.sin(yaw) * size;
+  ctx.strokeStyle = color; ctx.lineWidth = highlight ? 3 : 2;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ax, ay); ctx.stroke();
+  ctx.beginPath(); ctx.arc(ax, ay, 3.5, 0, Math.PI * 2); ctx.fill();
+  if (label) {
+    ctx.font = '12px sans-serif';
+    ctx.fillStyle = color;
+    ctx.fillText(label + (yawDeg != null ? ` (${yawDeg.toFixed(0)}°)` : ''), px + 10, py - 8);
+  }
+}
+function drawAll() {
+  if (!MAP || !MAP.img || !MAP.img.complete) return;
+  const c = cv(), ctx = c.getContext('2d');
+  const scale = c.width / MAP.width;
+  c.height = Math.round(MAP.height * scale);
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(MAP.img, 0, 0, MAP.width * scale, MAP.height * scale);
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.fillText(t('canvasLabel') + ($('pickMode').checked ? t('pickHintOn') : t('pickHintOff')), 8, 16);
+  if (cursorWorld) {
+    const [cx, cy] = worldToPx(cursorWorld[0], cursorWorld[1]);
+    ctx.strokeStyle = 'rgba(120,200,255,.75)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
+    ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,200,255,.95)';
+    ctx.fillText(`x=${cursorWorld[0].toFixed(2)}, y=${cursorWorld[1].toFixed(2)}`, cx + 12, cy - 8);
+  }
+  WPS.forEach((wp, i) => {
+    const [px, py] = worldToPx(wp.x, wp.y);
+    drawArrow(ctx, px, py, wp.yaw, '#ffd54a', 28, wp.name, wp.yaw * 180 / Math.PI, i === lastAdded);
+  });
+  if (dragMode === 'new' && pickStart && pickCurrent) {
+    drawArrow(ctx, pickStart[0], pickStart[1],
+              yawFromDrag(...pickStart, ...pickCurrent), '#ff8a65', 28, t('newWpLabel'), null, false);
+  }
+  if (robotPose && robotPose.x !== undefined && robotPose.y !== undefined) {
+    const [px, py] = worldToPx(robotPose.x, robotPose.y);
+    drawArrow(ctx, px, py, robotPose.yaw, '#4dd0e1', 28, t('robotLabel'), null, false);
+  }
+}
+function renderWpList() {
+  updateMissionButtons();
+  $('wpList').innerHTML = WPS.map((w, i) => `
+    <tr${i === lastAdded ? ' style="background:#243447"' : ''}>
+      <td>${w.name}</td><td>${w.x.toFixed(2)} / ${w.y.toFixed(2)}</td>
+      <td><input value="${(w.yaw * 180 / Math.PI).toFixed(0)}" style="width:52px" onchange="updateWp(${i},'yaw',this.value)"></td>
+      <td><input value="${w.dwell_sec}" style="width:52px" onchange="updateWp(${i},'dwell_sec',this.value)"></td>
+      <td><button class="small" onclick="delWp(${i})">${t('delete')}</button></td></tr>`).join('');
+  drawAll();
+}
+function updateWp(i, key, val) {
+  if (key === 'yaw') WPS[i].yaw = parseFloat(val) * Math.PI / 180;
+  else WPS[i][key] = parseFloat(val) || 0;
+  lastAdded = i;
+  drawAll();
+}
+function delWp(i) {
+  WPS.splice(i, 1);
+  WPS.forEach((w, j) => w.name = 'W' + (j + 1));
+  lastAdded = Math.min(lastAdded, WPS.length - 1);
+  renderWpList();
+}
+function clearWps() { WPS = []; lastAdded = -1; renderWpList(); }
+function canvasPos(ev) {
+  const rect = cv().getBoundingClientRect();
+  return [(ev.clientX - rect.left) * (cv().width / rect.width),
+          (ev.clientY - rect.top) * (cv().height / rect.height)];
+}
+function nearestWp(px, py) {
+  let best = -1, bd = 14;
+  WPS.forEach((wp, i) => {
+    const [wx, wy] = worldToPx(wp.x, wp.y);
+    const d = Math.hypot(wx - px, wy - py);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+cv().addEventListener('mousedown', (ev) => {
+  if (!MAP) { toast(t('mapNotLoaded')); return; }
+  if (!$('pickMode').checked) { toast(t('pickModeOff')); return; }
+  ev.preventDefault();
+  const [px, py] = canvasPos(ev);
+  const idx = nearestWp(px, py);
+  if (idx >= 0) {
+    dragMode = 'yaw'; yawIndex = idx;
+    pickStart = worldToPx(WPS[idx].x, WPS[idx].y);
+    pickCurrent = [px, py];
+  } else {
+    dragMode = 'new'; pickStart = [px, py]; pickCurrent = [px, py];
+  }
+});
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && dragMode) {
+    dragMode = null; yawIndex = -1; pickStart = null; pickCurrent = null;
+    toast(t('dragCancelled'));
+    drawAll();
+  }
+});
+window.addEventListener('mousemove', (ev) => {
+  if (!MAP) return;
+  const [px, py] = canvasPos(ev);
+  cursorWorld = pxToWorld(px, py);
+  if (dragMode === 'yaw' && yawIndex >= 0) {
+    const [wx, wy] = worldToPx(WPS[yawIndex].x, WPS[yawIndex].y);
+    WPS[yawIndex].yaw = yawFromDrag(wx, wy, px, py);
+    drawAll();
+  } else if (dragMode === 'new' && pickStart) {
+    pickCurrent = [px, py]; drawAll();
+  } else {
+    drawAll();
+  }
+});
+window.addEventListener('mouseup', (ev) => {
+  if (!dragMode) return;
+  if (ev.button !== 0) {
+    dragMode = null; yawIndex = -1; pickStart = null; pickCurrent = null;
+    drawAll();
+    return;
+  }
+  const [px, py] = canvasPos(ev);
+  if (dragMode === 'yaw' && yawIndex >= 0 && WPS[yawIndex]) {
+    const [wx, wy] = worldToPx(WPS[yawIndex].x, WPS[yawIndex].y);
+    WPS[yawIndex].yaw = yawFromDrag(wx, wy, px, py);
+    lastAdded = yawIndex;
+    toast(t('yawUpdated', { name: WPS[yawIndex].name, deg: (WPS[yawIndex].yaw * 180 / Math.PI).toFixed(0) }));
+    renderWpList();
+  } else if (dragMode === 'new' && pickStart) {
+    const [x0, y0] = pxToWorld(...pickStart);
+    const yaw = yawFromDrag(...pickStart, px, py);
+    WPS.push({ name: 'W' + (WPS.length + 1), x: x0, y: y0, yaw,
+               dwell_sec: parseFloat($('dwellDefault').value) || 2.0 });
+    lastAdded = WPS.length - 1;
+    toast(t('wpAdded', { name: WPS[lastAdded].name, x: x0.toFixed(2), y: y0.toFixed(2), deg: (yaw * 180 / Math.PI).toFixed(0) }));
+    renderWpList();
+  }
+  dragMode = null; yawIndex = -1; pickStart = null; pickCurrent = null;
+  drawAll();
+});
+let missionLockUntil = 0;
+function missionLock() {
+  const now = Date.now();
+  if (now < missionLockUntil) return false;
+  missionLockUntil = now + 1500;
+  return true;
+}
+function updateMissionButtons() {
+  const mb = $('startMultiBtn'), sb = $('startSingleBtn');
+  if (mb) {
+    mb.textContent = t('startMultiLabel', { n: WPS.length });
+    mb.disabled = WPS.length === 0;
+  }
+  if (sb) sb.disabled = WPS.length === 0;
+}
+async function startMulti() {
+  if (document.activeElement) document.activeElement.blur();
+  if (!missionLock()) { toast(t('tooFrequent')); return; }
+  if (!WPS.length) {
+    if (!$('pickMode').checked) togglePick();
+    toast(t('noWpsMulti'));
+    return;
+  }
+  const r = await api('/api/mission/start', { waypoints: WPS, loop: false, temporary: false });
+  toast(r.ok ? t('multiStarted', { n: WPS.length }) : t('sendFailed', { err: r.output || r.error }));
+  pollMission();
+}
+async function startSingle() {
+  if (document.activeElement) document.activeElement.blur();
+  if (!missionLock()) { toast(t('tooFrequent')); return; }
+  if (!WPS.length) {
+    if (!$('pickMode').checked) togglePick();
+    toast(t('noWpsSingle'));
+    return;
+  }
+  const r = await api('/api/mission/start', { waypoints: [WPS[WPS.length - 1]], loop: false, temporary: false });
+  toast(r.ok ? t('singleSent', { name: WPS[WPS.length - 1].name }) : t('sendFailed', { err: r.output || r.error }));
+  pollMission();
+}
+async function missionCtl(action) {
+  if (document.activeElement) document.activeElement.blur();
+  const r = await api('/api/mission/control', { action });
+  toast(r.ok ? t('ctlDone', { action }) : t('ctlFailed', { err: r.output || r.error }));
+  pollMission();
+}
+async function pollMission() {
+  const s = await api('/api/mission/status');
+  $('missionState').textContent = s.state
+    ? `${s.state} · ${s.idx ?? '-'}/${s.total ?? '-'}${s.target && s.target.x != null ? ` → (${s.target.x.toFixed(1)}, ${s.target.y.toFixed(1)})` : ''}`
+    : t('missionIdle');
+  const p = await api('/api/odom');
+  robotPose = p && p.x !== undefined ? p : null;
+  drawAll();
+}
+loadMap();
+setTimeout(loadMap, 1500);
+$('scene').addEventListener('change', loadMap);
+setInterval(pollMission, 2500);
+
+let scenes = [];
+
+function toast(msg, ms=4000) {
+  const el = $('toast'); el.textContent = msg; el.style.display = 'block';
+  clearTimeout(el._h); el._h = setTimeout(() => el.style.display = 'none', ms);
+}
+async function api(path, payload) {
+  const r = await fetch(path, payload ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)} : undefined);
+  const txt = await r.text();
+  try { return JSON.parse(txt); } catch(e) { return {ok:false, error:txt.slice(0,300)}; }
+}
+function badge(st) {
+  const keys = {normal:['ok','badgeNormal'], starting:['warn','badgeStarting'], frozen:['bad','badgeFrozen'], stopped:['idle','badgeStopped'], error:['bad','badgeError']};
+  const m = keys[st] || ['idle', null];
+  return `<span class="badge ${m[0]}" id="simBadge">${m[1] ? t(m[1]) : st}</span>`;
+}
+async function pollStatus() {
+  const s = await api('/api/status');
+  if (!s.gpu) return;
+  if (s.version) $('appVersion').textContent = 'v' + s.version;
+  $('ts').textContent = s.ts;
+  const g = s.gpu;
+  $('gpu').innerHTML = g.error ? g.error : `
+    <div><b>${t('gpuModel')}</b></div><div>${g.name}（${t('driver')} ${g.driver}）</div>
+    <div><b>${t('gpuUtil')}</b></div><div>${g.util_pct}%（${g.pstate}，${g.clock_mhz} MHz）</div>
+    <div><b>${t('gpuMem')}</b></div><div>${(g.mem_used_mb/1024).toFixed(1)} / ${(g.mem_total_mb/1024).toFixed(1)} GB</div>
+    <div><b>${t('gpuTemp')}</b></div><div>${g.temp_c} ℃ / ${g.power_w.toFixed(0)} W</div>
+    <div><b>${t('gpuThrottle')}</b></div><div>${g.throttle === '0x0000000000000000' ? t('none') : g.throttle}</div>`;
+  const sim = s.sim;
+  $('simBadge').outerHTML = badge(sim.state);
+  const sn = sim.sensors || {};
+  $('sim').innerHTML = `
+    <div><b>${t('frameCount')}</b></div><div>${sim.diag_frame}</div>
+    <div><b>${t('sensors')}</b></div><div>pc=${sn.pc||0} / img=${sn.img||0} / imu=${sn.imu||0}</div>
+    <div><b>${t('connLabel')}</b></div><div>${sim.conn}</div>
+    <div><b>${t('launchCfg')}</b></div><div>${sim.launch ? `${sim.launch.scene||'-'} / ${sim.launch.robot||'-'} / ${sim.launch.mode||'-'}` : '-'}</div>`;
+  $('launchInfo').textContent = sim.launch && sim.launch.scene ? `${sim.launch.scene} · ${sim.launch.robot} · ${sim.launch.mode}` : '';
+  $('freezeBanner').style.display = sim.state === 'frozen' ? 'block' : 'none';
+  const r = s.recordings || {};
+  const bagOn = !!(r.bag && r.bag.pid), vidOn = !!(r.video && r.video.pid);
+  $('bagDot').className = 'dot' + (bagOn ? ' on' : '');
+  $('videoDot').className = 'dot' + (vidOn ? ' on' : '');
+  $('bagStatusText').textContent = bagOn
+    ? `${t('bagRecording')}: ${r.bag.name} → ${r.bag.out || ''}`
+    : t('bagIdle');
+  $('videoStatusText').textContent = vidOn
+    ? `${t('videoRecording')}: ${r.video.out || ''}`
+    : t('videoIdle');
+  $('bagStartBtn').disabled = bagOn;
+  $('bagStopBtn').disabled = !bagOn;
+  $('videoStartBtn').disabled = vidOn;
+  $('videoStopBtn').disabled = !vidOn;
+  if (!$('bagDir').dataset.touched && s.default_bag_dir && !$('bagDir').value) $('bagDir').value = s.default_bag_dir;
+  if (!$('videoDir').dataset.touched && s.default_video_dir && !$('videoDir').value) $('videoDir').value = s.default_video_dir;
+}
+async function loadScenes() {
+  const s = await api('/api/scenes');
+  scenes = s.scenes || [];
+  const sel = $('scene');
+  const prev = sel.value || (s.last && s.last.scene);
+  sel.innerHTML = scenes.map(sc => `<option value="${sc.name}">${sc.name}${sc.map_yaml ? '' : t('noNavMap')}</option>`).join('');
+  if (prev && scenes.some(sc => sc.name === prev)) sel.value = prev;
+  if (s.last) { if (s.last.robot) $('robot').value = s.last.robot; if (s.last.mode) $('mode').value = s.last.mode;
+    if (s.last.spawn_x != null) $('spawnX').value = s.last.spawn_x;
+    if (s.last.spawn_y != null) $('spawnY').value = s.last.spawn_y;
+    if (s.last.spawn_yaw_deg != null) $('spawnYaw').value = s.last.spawn_yaw_deg; }
+}
+function fillSpawnFromLastWp() {
+  if (!WPS.length) return toast(t('needWpFirst'));
+  const w = WPS[WPS.length - 1];
+  $('spawnX').value = w.x.toFixed(2);
+  $('spawnY').value = w.y.toFixed(2);
+  $('spawnYaw').value = (w.yaw * 180 / Math.PI).toFixed(1);
+  toast(t('spawnFilled'));
+}
+function clearSpawn() { $('spawnX').value = ''; $('spawnY').value = ''; $('spawnYaw').value = ''; }
+async function doLaunch() {
+  const scene = $('scene').value;
+  if (!scene) return toast(t('needScene'));
+  const payload = {scene, robot: $('robot').value, mode: $('mode').value};
+  const sx = $('spawnX').value.trim(), sy = $('spawnY').value.trim(), syaw = $('spawnYaw').value.trim();
+  if (sx) payload.spawn_x = parseFloat(sx);
+  if (sy) payload.spawn_y = parseFloat(sy);
+  if (syaw) payload.spawn_yaw_deg = parseFloat(syaw);
+  const r = await api('/api/launch', payload);
+  toast(r.ok ? t('launchSubmitted', { scene }) : t('failedPrefix', { err: r.error }));
+  pollTasks();
+}
+async function doStop() { const r = await api('/api/stop', {}); toast(r.ok ? t('stoppedOk') : r.error); }
+async function doRestart() { const r = await api('/api/restart', {}); toast(r.ok ? t('restartInfo', { scene: r.config ? r.config.scene : '' }) : r.error); pollTasks(); }
+async function doTeleport() { const r = await api('/api/teleport', {}); toast(r.ok ? t('teleportSent') : r.error); }
+function pickRecDir(kind) {
+  const input = $(kind === 'bag' ? 'bagDir' : 'videoDir');
+  fbOpen('dir', '', input.value, p => { input.value = p; input.dataset.touched = '1'; }, t('pickFolder'));
+}
+['bagDir','videoDir'].forEach(id => { $(id).addEventListener('input', () => { $(id).dataset.touched = '1'; }); });
+const _recBusy = {};
+async function recordCtl(kind, action) {
+  if (_recBusy[kind]) return;
+  _recBusy[kind] = true;
+  try {
+    const name = kind === 'bag' ? $('bagName').value.trim() : $('videoName').value.trim();
+    const out = kind === 'bag' ? $('bagDir').value.trim() : $('videoDir').value.trim();
+    const payload = {action, name};
+    if (out) payload.out = out;
+    const r = await api(`/api/record/${kind}`, payload);
+    toast(r.ok ? JSON.stringify(r.result) : (r.result || r.error));
+    pollStatus();
+  } finally {
+    _recBusy[kind] = false;
+  }
+}
+async function pollTasks() {
+  const s = await api('/api/tasks');
+  const ts = s.tasks || [];
+  $('tasks').innerHTML = ts.length ? ts.map(tk => `
+    <div style="margin-bottom:8px">
+      <b>${tk.kind}</b> ${tk.done ? (tk.ok ? t('taskDone') : t('taskFailed')) : t('taskRunning')} <span class="muted">${tk.id}</span>
+      ${taskResultHtml(tk)}
+      ${tk.log && tk.log.length ? `<pre>${tk.log.slice(-14).join('\n')}</pre>` : ''}
+    </div>`).join('') : t('noTasks');
+}
+async function pollEvents() {
+  const s = await api('/api/events?n=40');
+  $('events').innerHTML = (s.events || []).map(e =>
+    `<tr><td class="muted">${e.ts}</td><td>${e.kind}</td><td>${e.msg}${e.evidence_dir ? `<br><span class="muted">${t('evidence')}${e.evidence_dir}</span>` : ''}</td></tr>`).join('');
+}
+async function loadLogs() {
+  const r = await fetch(`/api/logs?target=${$('logTarget').value}&tail=120`);
+  $('logs').textContent = await r.text();
+}
+
+// ---- 文件浏览器（模态） ----
+let fbState = null;
+async function fbOpen(mode, ext, start, onPick, title) {
+  fbState = { mode, ext, onPick };
+  $('fbTitle').textContent = title || (mode === 'dir' ? t('pickFolder') : t('pickFile'));
+  $('fbPickDir').style.display = mode === 'dir' ? '' : 'none';
+  $('fbModal').style.display = 'block';
+  const r = await api('/api/files');
+  if (r.roots) {
+    $('fbRoots').innerHTML = r.roots.map(x => `<option value="${x.path}">${x.label}</option>`).join('');
+  }
+  fbGo(start);
+}
+function fbClose() { $('fbModal').style.display = 'none'; fbState = null; }
+function fbPickDir() { if (fbState && fbState.mode === 'dir') { fbState.onPick($('fbPath').value); fbClose(); } }
+async function fbGo(dir) {
+  if (!fbState) return;
+  $('fbPath').value = dir;
+  const r = await api('/api/files?dir=' + encodeURIComponent(dir) + '&ext=' + encodeURIComponent(fbState.ext));
+  if (r.error) return toast(r.error);
+  const rows = [];
+  if (r.parent && r.parent !== r.dir) rows.push(`<div class="dir" data-dir="${r.parent}">${t('parentDir')}</div>`);
+  for (const d of r.dirs) rows.push(`<div class="dir" data-dir="${r.dir}/${d}">📁 ${d}</div>`);
+  for (const f of r.files) rows.push(`<div data-file="${r.dir}/${f.name}">📄 ${f.name} <span class="muted">${f.size_mb} MB</span></div>`);
+  $('fbList').innerHTML = rows.join('') || `<div class="muted" style="padding:8px">${t('noMatchFiles')}</div>`;
+  $('fbList').querySelectorAll('div').forEach(el => el.onclick = () => {
+    if (el.dataset.dir) fbGo(el.dataset.dir);
+    else if (el.dataset.file) { fbState.onPick(el.dataset.file); fbClose(); }
+  });
+}
+
+// ---- 批量转换 ----
+let batchGroups = [];
+function pickBatchRoot() {
+  fbOpen('dir', 'ply,pcd', $('batchRoot').value, p => { $('batchRoot').value = p; scanBatch(); }, t('pickDataRoot'));
+}
+async function scanBatch() {
+  const r = await api('/api/scan?root=' + encodeURIComponent($('batchRoot').value));
+  if (r.error) return toast(r.error);
+  batchGroups = r.groups || [];
+  $('batchList').innerHTML = batchGroups.length ? batchGroups.map((g, i) => `
+    <tr><td><input type="checkbox" data-i="${i}" checked></td>
+      <td>${g.title}</td>
+      <td><input data-i="${i}" value="${g.suggested}" style="width:130px"></td>
+      <td class="muted">${g.sizes_mb.join(' / ')}</td></tr>`).join('')
+    : `<tr><td colspan="4" class="muted">${t('noDataset')}</td></tr>`;
+}
+function toggleBatchAll(cb) {
+  document.querySelectorAll('#batchList input[type=checkbox]').forEach(x => x.checked = cb.checked);
+}
+async function startBatch() {
+  const items = [];
+  document.querySelectorAll('#batchList input[type=checkbox]').forEach(cb => {
+    if (!cb.checked) return;
+    const i = +cb.dataset.i;
+    const nameInput = document.querySelector(`#batchList input[data-i="${i}"]:not([type])`);
+    if (nameInput) items.push({ ...batchGroups[i], name: nameInput.value.trim() });
+  });
+  if (!items.length) return toast(t('needCheck'));
+  const bad = items.find(it => !/^[a-z0-9_]{2,40}$/.test(it.name));
+  if (bad) return toast(t('badName', { name: bad.name }));
+  const r = await api('/api/convert/batch', { items });
+  toast(r.ok ? t('batchSubmitted', { n: items.length }) : t('submitFailed'));
+  pollTasks();
+}
+
+// ---- 打开文件位置 / 任务输出 ----
+async function openPath(p) {
+  if (!p) return;
+  const r = await api('/api/open', { path: p });
+  toast(r.ok ? t('opened', { p: r.path }) : t('openFailed', { err: r.error || '' }));
+}
+function sceneOutHtml(s) {
+  return `<div style="margin:6px 0; padding:6px 8px; background:#101823; border-radius:6px">
+    <b>${s.scene || s.name}</b>
+    <button class="small" onclick="openPath('${s.build_dir || ''}')">${t('outDir')}</button>
+    <button class="small" onclick="openPath('${s.maps_dir || ''}')">${t('mapDir')}</button>
+    <button class="small" onclick="openPath('${s.configs_dir || ''}')">${t('cfgDir')}</button>
+    <div class="muted">USDZ: ${s.usdz || ''}<br>Map: ${s.map_yaml || ''}${s.map_yaml ? t('mapNote') : ''}</div>
+  </div>`;
+}
+function taskResultHtml(tk) {
+  if (!tk.result) return '';
+  if (typeof tk.result === 'string') return `<div class="muted">${tk.result}</div>`;
+  if (tk.result.scenes) {
+    const fails = (tk.result.failures || []).map(f => `<div class="muted">❌ ${f.name}: ${f.error}</div>`).join('');
+    return tk.result.scenes.map(sceneOutHtml).join('') + fails;
+  }
+  if (tk.result.usdz) return sceneOutHtml(tk.result);
+  return `<div class="muted">${JSON.stringify(tk.result)}</div>`;
+}
+
+applyI18n();
+$('batchList').innerHTML = `<tr><td colspan="4" class="muted">${t('scanHint')}</td></tr>`;
+pollStatus(); loadScenes(); pollTasks(); pollEvents();
+setInterval(pollStatus, 2500);
+setInterval(pollTasks, 3000);
+setInterval(pollEvents, 6000);
+</script>
+</body>
+</html>

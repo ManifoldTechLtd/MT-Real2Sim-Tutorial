@@ -1,0 +1,104 @@
+# ========================================
+# Isaac Real2Sim2Real — RM 巡检场地 (inspectionMap rm) — Isaac Sim 6.2 实验配置
+# ========================================
+# 内部实验分支 experiment/isaac-6.2 专用，不随 release 发布。
+# 与 5.1 go2_inspection_rm.yaml 的差异:
+#   - 6.2 要求 USDZ 以 gauss.usda 为根层 (inspection_rm_v2_gaussroot.usdz)
+#   - 固定 DLAA (aa/op=4)，render_hz 25 (RT2 下每帧 8 物理步)
+# 地图 625×361 @0.05m，floor_z=-0.339（场景 position.z=+0.339）。
+simulation:
+  headless: false
+  auto_play: true
+  dlss: false       # 6.2: 固定 DLAA (原生分辨率, 最接近原始 3DGS)
+  aa_mode: 4        # /rtx/post/aa/op: 4=DLAA
+  # render_mode: 6.2 默认即 RT2, 不重复设置
+  view_cam: true    # GUI 录制取景相机 (第三人称跟随), 与 sensor camera1 解耦
+  render_hz: 25     # 渲染/控制帧率 (RT2 下每帧 8 个物理步; 5.1 实测 RTF 0.674)
+  window_width: 1280
+  window_height: 720
+  render_opt:
+    enabled: true
+    reflections: false
+    translucency: false
+    indirect_diffuse: false
+    shadows: false
+    ambient_occlusion: false
+
+scene:
+  environment:
+    enabled: true
+    usdz_path: "/dataset/inspection_rm_v2_gaussroot.usdz"
+    position: [0.0, 0.0, 0.339]
+    orientation: [0.0, 0.0, 0.0]
+    scale: [1.0, 1.0, 1.0]
+    add_collision: true
+    keep_invisible_collision_meshes: true
+    # 碰撞代理：环形长椅(中心/半径/高度为环境局部坐标，源自 mesh.usd 实测)。
+    # 扫描网格里长椅呈多层阶梯，狗会把脚卡进椅沿并剧烈挣扎；用光滑圆柱罩把该区域变成
+    # “不可攀爬的墙”，让机器人沿边缘滑开。
+    collision_proxies:
+      - type: cylinder
+        center: [15.98, -1.21]
+        radius: 1.30
+        z_min: -0.21
+        z_max: 0.42
+      # C 点西侧两级台阶 (1.87, 1.95 附近): 14.1° 不可见物理缓坡
+      - type: ramp
+        p0: [1.65, 2.20]
+        p1: [3.00, 2.20]
+        width: 3.00
+        z0: -0.17
+        z1: 0.17
+        thickness: 0.08
+      # A 点东侧两级台阶 (11.35, 2.79 附近): 13.3° 不可见物理缓坡
+      - type: ramp
+        p0: [11.95, 2.70]
+        p1: [10.55, 2.70]
+        width: 2.50
+        z0: -0.18
+        z1: 0.15
+        thickness: 0.08
+      # B 点北侧单级台阶 (12.79, 7.49 附近): 17.6° 不可见物理缓坡
+      - type: ramp
+        p0: [12.75, 7.05]
+        p1: [12.75, 7.65]
+        width: 1.20
+        z0: -0.314
+        z1: -0.124
+        thickness: 0.08
+  use_default_ground: true
+  ground_z_offset: -0.02
+  physics:
+    collision_approximation: none
+    contact_offset: 0.02  # 原值 0.08；Isaac Lab 训练默认 0.02，避免台阶碰撞壳膨胀卡脚
+    rest_offset: 0.0      # 原值 0.01；Isaac Lab 训练默认 0.0
+
+quadruped:
+  robot_type: "go2"
+  prim_path: "/World/Quadruped"
+  position: [9.50, 1.50, 0.94]   # 中央台阶上方平台: 台面 z≈0.44m, 下落高度 0.5m
+
+lighting:
+  dome_intensity: 1000.0
+  distant_intensity: 800.0
+
+sensor_suite:
+  enabled: true
+  calibration_dir: "calibration/odin1_go2"
+  camera_render_scale: 0.5
+  camera_depth: true
+
+bridge:
+  host: "0.0.0.0"
+  port: 9090
+  pose_rate: 50
+  pointcloud_rate: 10
+  image_rate: 10         # 真实时间节流
+  image_quality: 50
+  depth_rate: 5
+  depth_max_mm: 20000
+
+control:
+  linear_speed: 3.0
+  lateral_speed: 3.0
+  yaw_speed: 3.0

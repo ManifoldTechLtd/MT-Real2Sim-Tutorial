@@ -2,6 +2,7 @@
 import ast
 import math
 import runpy
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ def functions(path, names, class_name=None):
     if class_name:
         nodes = next(n for n in nodes if isinstance(n, ast.ClassDef) and n.name == class_name).body
     nodes = [n for n in nodes if isinstance(n, ast.FunctionDef) and n.name in names]
-    scope = {'np': np, 'math': math}
+    scope = {'np': np, 'math': math, 'time': time}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), 'exec'), scope)
     return scope
 
@@ -46,8 +47,13 @@ class SimulationClockTest(unittest.TestCase):
             _last_imu_time=0., _imu_interval=.02, _ever_received_ros_cmd=False,
             _previous_pose_sample=None, _body_prim=SimpleNamespace(IsValid=lambda:True),
             _cmd=np.zeros(3), _last_scan_warning=0., suite=None,
+            _has_dlss=False, _aa_override_done=False,
+            _rt2_pending=False, _view_cam_pending=False, _view_cam_path=None, _view_cam_wanted=False,
+            _depth_enabled=False, _depth_interval=1.0, _depth_max_mm=20000,
+            _last_depth_time=0.0, _last_depth_stamps={},
             get_robot_world_transform=lambda _:mat.copy(),
             bridge_server=SimpleNamespace(connected=False, get_reset_requested=lambda:None,
+                get_set_pose_requested=lambda:None,
                 get_latest_cmd_vel=lambda **_:None,
                 send_clock=lambda t:events.append(('clock',t)),
                 send_pose=lambda *p,**kw:events.append(('pose',p,kw))))
@@ -93,6 +99,7 @@ class SimulationClockTest(unittest.TestCase):
             Time=SimpleNamespace(from_sec=lambda t:t,now=lambda:None)),
             pc2=SimpleNamespace(create_cloud=lambda h,f,p:h))
         bridge=SimpleNamespace(use_sim_time=True,_sim_time=2.,_last_cloud_stamp=0.,
+            _lut_keys=None,_lut_colors=None,_lut_voxel=0.0,
             odin_cloud_pub=None,pc_pub=SimpleNamespace(publish=lambda x:events.append(x)))
         publish=scope['publish_pointcloud']
         publish(bridge,{'ts':1.9,'xyz':np.ones((1,3))})

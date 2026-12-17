@@ -79,31 +79,42 @@ def test_image_publication_uses_capture_time_and_keeps_clock_independent():
         _last_imu_time=0., _imu_interval=.02, _ever_received_ros_cmd=False,
         _previous_pose_sample=None, _body_prim=SimpleNamespace(IsValid=lambda: False),
         _cmd=np.zeros(3), _last_scan_warning=0., _last_camera_stamps={}, _observation_epoch=0.,
+        _has_dlss=False, _aa_override_done=False,
+        _rt2_pending=False, _view_cam_pending=False, _view_cam_path=None, _view_cam_wanted=False,
+        _depth_enabled=False, _depth_interval=1.0, _depth_max_mm=20000,
+        _last_depth_time=0.0, _last_depth_stamps={},
         fresh_camera_frame=observation.fresh_camera_frame,
         suite=SimpleNamespace(get_data_by_type=lambda kind: {'camera1': data} if kind == 'camera' else {},
             sensor_to_body=lambda name: np.eye(4),
             camera_intrinsics=lambda name: intrinsics),
         bridge_server=SimpleNamespace(connected=False, get_reset_requested=lambda: None,
+            get_set_pose_requested=lambda: None,
             get_latest_cmd_vel=lambda **_: None,
             send_clock=lambda stamp: events.append(('clock', stamp)),
             send_image=lambda rgb, **kw: events.append(('image', kw))), _img_quality=80)
+    wall = {'t': 100.0}
+    scope['time'] = SimpleNamespace(time=lambda: wall['t'])
     scope['on_render_step']()
     assert events == [('clock', 2.3), ('image', {'frame_id': 'camera1', 'quality': 80,
         'timestamp': 2.25, 'intrinsics': intrinsics,
         'body_to_camera': ([0.0, 0.0, 0.0], (0.0, 0.0, 0.0, 1.0))})]
-    for now, stamp in [(2.5, 2.25), (4.0, 2.25), (4.2, 4.3)]:
-        world.current_time = now
-        data['measurement_stamp'] = stamp
-        scope['on_render_step']()
-        assert events[-1] == ('clock', now)
-    assert sum(event[0] == 'image' for event in events) == 1
+    # 墙钟未到 0.1s 节流间隔: 不发图
+    wall['t'] = 100.05; world.current_time = 2.5; data['measurement_stamp'] = 2.25
+    scope['on_render_step']()
+    assert events[-1] == ('clock', 2.5)
+    # 墙钟到达间隔: 重新发图 (采集时间戳仍来自相机帧, 与墙钟无关)
+    wall['t'] = 100.15; world.current_time = 4.4; data['measurement_stamp'] = 4.3
+    scope['on_render_step']()
+    assert sum(event[0] == 'image' for event in events) == 2
+    # 复位观测纪元后继续正常发送
     scope['_observation_epoch'] = 4.4
     scope['_last_camera_stamps'].clear()
-    world.current_time = 4.6
-    data['measurement_stamp'] = 4.4
+    scope['_last_depth_stamps'].clear()
+    wall['t'] = 100.5; world.current_time = 4.6; data['measurement_stamp'] = 4.5
     scope['on_render_step']()
-    assert events[-1] == ('clock', 4.6)
-    world.current_time = 4.8
+    assert sum(event[0] == 'image' for event in events) == 3
+    assert events[-2] == ('clock', 4.6)
+    wall['t'] = 100.65; world.current_time = 4.8
     data['measurement_stamp'] = 4.7
     scope['on_render_step']()
     assert events[-1][1]['timestamp'] == 4.7
@@ -118,6 +129,7 @@ def test_robot_reset_discards_cached_camera_and_duplicate_state():
     writer = SimpleNamespace(latest={'measurement_stamp': 1.0})
     scope.update(world=SimpleNamespace(current_time=2.0), _previous_pose_sample=object(),
         _observation_epoch=0.0, _last_camera_stamps={'camera1': 1.0},
+        _last_depth_stamps={'camera1': 1.0},
         suite=SimpleNamespace(_camera_writers={'camera1': writer}),
         robot=SimpleNamespace(robot=SimpleNamespace(get_world_pose=lambda: (None, None))))
     scope['reset_robot']()

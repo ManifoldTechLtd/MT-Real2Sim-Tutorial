@@ -1,0 +1,63 @@
+# Isaac Sim 6.2 run profile — internal branch experiment/isaac-6.2 only.
+# Coexists with the 5.1 stack (separate container + separate cache volumes).
+#
+# 前置:
+#   - 镜像 r2s2r-isaac:6.2.0（见 isaac62_prep/docker/Dockerfile.isaac62：pyyaml + opencv + msgpack）
+#   - 场景 USDZ 需以 gauss.usda 为根层（inspection_rm_v2_gaussroot.usdz）
+#   - 桌面会话需 `xhost +local:docker`（重启后 X 访问授权被清空）
+#
+# 用法:
+#   docker compose -p isaac62 -f compose.isaac62.yml up -d                 # GUI
+#   RUN_ARGS=--headless docker compose -p isaac62 -f compose.isaac62.yml up -d
+#   docker compose -p isaac62 -f compose.isaac62.yml down
+services:
+  isaac-sim-62:
+    image: r2s2r-isaac:6.2.0
+    container_name: isaac_nav_isaac62
+    user: root
+    network_mode: host
+    ipc: host
+    stdin_open: true
+    tty: true
+    environment:
+      - ACCEPT_EULA=Y
+      - PRIVACY_CONSENT=Y
+      - DISPLAY=${DISPLAY}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - QT_X11_NO_MITSHM=1
+      - XAUTHORITY=/root/.Xauthority
+      - RUN_ARGS=${RUN_ARGS:-}
+      - ROBOT_TYPE=${ROBOT_TYPE:-}
+      - SIM_SPAWN_X=${SIM_SPAWN_X:-}
+      - SIM_SPAWN_Y=${SIM_SPAWN_Y:-}
+      - SIM_SPAWN_YAW_DEG=${SIM_SPAWN_YAW_DEG:-}
+    working_dir: /workspace
+    volumes:
+      - ../r2s2r:/workspace/r2s2r:ro
+      - ../lidar_configs:/workspace/lidar_configs:ro
+      - ${DATASET_DIR:-../dataset}:/dataset:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/root/.Xauthority:ro
+      # 6.2 专用缓存 — 不与 5.1 卷共用
+      - isaac62-cache:/isaac-sim/.cache
+      - isaac62-computecache:/isaac-sim/.nv/ComputeCache
+      - isaac62-logs:/isaac-sim/.nvidia-omniverse/logs
+      - isaac62-config:/isaac-sim/.nvidia-omniverse/config
+      - isaac62-data:/isaac-sim/.local/share/ov/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    entrypoint: ["/bin/bash"]
+    command: ["-c", "/isaac-sim/python.sh /workspace/r2s2r/run_sim.py --config ${SIM_CONFIG62:-/workspace/r2s2r/configs/go2_inspection_rm_62.yaml} $RUN_ARGS"]
+
+volumes:
+  isaac62-cache:
+  isaac62-computecache:
+  isaac62-logs:
+  isaac62-config:
+  isaac62-data:

@@ -51,7 +51,7 @@ class ObservationTest(unittest.TestCase):
         np.testing.assert_allclose(obs['lidar_to_world'][:3,3],[.35,0,.45])
         self.assertEqual(len(obs['point_cloud']),1)
         source['IsaacCreateRTXLidarScanBuffer']['data'][:] = 0
-        np.testing.assert_allclose(obs['point_cloud'],[[2.95,0,.5]])
+        np.testing.assert_allclose(obs['point_cloud'],[[3.3,0,.95]],atol=1e-6)
 
     def test_duplicate_stale_future_and_pre_reset_observations_rejected(self):
         obs = decode_lidar_frame(frame())
@@ -66,7 +66,7 @@ class ObservationTest(unittest.TestCase):
         source['IsaacCreateRTXLidarScanBuffer']['timestamp'] = np.array([1_000_000_000], dtype=np.uint64)
         obs = decode_lidar_frame(source)
         self.assertEqual(obs['scan_stamp_ns'], 1_000_000_000)
-        np.testing.assert_allclose(obs['point_cloud'], [[2.95,0,.5]])
+        np.testing.assert_allclose(obs['point_cloud'], [[3.3,0,.95]],atol=1e-6)
 
     def test_missing_time_mixed_scan_and_bad_pose_rejected(self):
         for change in ['time','span','pose','distance','zero_timestamp','float_timestamp']:
