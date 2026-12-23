@@ -265,6 +265,202 @@ def _http_alive(url, timeout=2):
     except Exception:
         return False
 
+# ---------------------------------------------------------------- asset manifest & downloader
+
+MANIFEST_FILE = Path(__file__).resolve().parent / "assets_manifest.json"
+
+
+def load_asset_manifest():
+    try:
+        data = json.loads(MANIFEST_FILE.read_text())
+        return data.get("assets", [])
+    except Exception:
+        return []
+
+
+def download_with_resume_and_verify(urls, dest_path, expected_sha256, log_fn, cancel_event):
+    """Download the first reachable URL to dest_path with HTTP Range resume and SHA-256 verification.
+
+    Writes to <dest>.part, resumes partial downloads when the server answers 206,
+    logs progress every ~10%, honors cancel_event, verifies SHA-256, and renames
+    atomically on success. Raises RuntimeError with a clear message on failure.
+    """
+    import hashlib
+
+    dest_path = Path(dest_path)
+    part = Path(str(dest_path) + ".part")
+    attempts = []
+    for url in urls:
+        try:
+            existing = part.stat().st_size if part.exists() else 0
+            headers = {}
+            if existing:
+                headers["Range"] = "bytes=%d-" % existing
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                status = getattr(resp, "status", 200)
+                if existing and status == 206:
+                    mode = "ab"
+                    downloaded = existing
+                    log_fn("resuming %s at %.1f MB" % (dest_path.name, existing / 1e6))
+                elif status == 200:
+                    mode = "wb"
+                    downloaded = 0
+                    if existing:
+                        log_fn("server does not support resume; restarting %s" % dest_path.name)
+                else:
+                    raise RuntimeError("unexpected HTTP status %s" % status)
+                chunk_len = int(resp.headers.get("Content-Length") or 0)
+                total = downloaded + chunk_len
+                t0 = time.time()
+                last_pct = -10
+                with open(part, mode) as fh:
+                    while True:
+                        if cancel_event.is_set():
+                            raise InterruptedError("download cancelled")
+                        chunk = resp.read(256 * 1024)
+                        if not chunk:
+                            break
+                        fh.write(chunk)
+                        downloaded += len(chunk)
+                        if total:
+                            pct = int(100 * downloaded / total)
+                            if pct >= last_pct + 10:
+                                last_pct = pct
+                                mb = downloaded / 1e6
+                                speed = (downloaded - (existing if mode == "ab" else 0)) / 1e6 / max(time.time() - t0, 0.01)
+                                log_fn("%s: %d%% (%.0f/%.0f MB, %.1f MB/s)" % (dest_path.name, pct, mb, total / 1e6, speed))
+            import hashlib as _hl
+            digest = _hl.sha256()
+            with open(part, "rb") as fh:
+                for block in iter(lambda: fh.read(1024 * 1024), b""):
+                    digest.update(block)
+            actual = digest.hexdigest()
+            if expected_sha256 and actual != expected_sha256:
+                try:
+                    part.unlink()
+                except OSError:
+                    pass
+                raise RuntimeError(
+                    "SHA-256 checksum mismatch for %s (got %s, expected %s); partial file deleted, please retry"
+                    % (dest_path.name, actual, expected_sha256)
+                )
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(part, dest_path)
+            log_fn("verified sha256 and installed %s" % dest_path.name)
+            return str(dest_path)
+        except InterruptedError:
+            raise
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            code = getattr(exc, "code", None)
+            attempts.append("%s -> %s" % (url, ("HTTP %s" % code) if code else str(exc)[:200]))
+            continue
+    raise RuntimeError("all download candidates failed: " + "; ".join(attempts))
+
+
+def _dir_size_gb(path):
+    total = 0
+    try:
+        for entry in Path(path).rglob("*"):
+            try:
+                if entry.is_file() and not entry.is_symlink():
+                    total += entry.stat().st_size
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return round(total / 1e9, 2)
+
+
+# strictly whitelisted MT-Real2Sim resources — nothing else may ever be removed
+CLEANUP_CONTAINERS = ["isaac_nav_isaac62", "isaac_rua_arm62", "isaac_nav_ros2"]
+CLEANUP_IMAGES = ["r2s2r-isaac:6.2.0", "isaac_nav_ros2:jazzy"]
+CLEANUP_VOLUME_PREFIXES = ("isaac62-", "isaac62_")
+
+
+def _docker_lines(args, timeout=10):
+    rc, out = _run(["docker"] + args, timeout=timeout)
+    if rc != 0:
+        return []
+    return [ln for ln in out.splitlines() if ln.strip()]
+
+
+def disk_usage_report():
+    images = []
+    for img in CLEANUP_IMAGES:
+        lines = _docker_lines(["images", "--format", "{{.Repository}}:{{.Tag}} {{.Size}}", "--filter", "reference=%s" % img])
+        present = any(ln.split(" ", 1)[0] == img for ln in lines)
+        size_str = ""
+        for ln in lines:
+            if ln.split(" ", 1)[0] == img:
+                size_str = ln.split(" ", 1)[1] if " " in ln else ""
+        images.append({"name": img, "present": present, "size": size_str})
+    volumes = []
+    for vol in _docker_lines(["volume", "ls", "--format", "{{.Name}}"]):
+        if vol.startswith(CLEANUP_VOLUME_PREFIXES):
+            volumes.append(vol)
+    dataset_gb = _dir_size_gb(REPO / "dataset") if (REPO / "dataset").is_dir() else 0.0
+    models_gb = _dir_size_gb(REPO / "models") if (REPO / "models").is_dir() else 0.0
+    return {
+        "images": images,
+        "volumes": volumes,
+        "volume_count": len(volumes),
+        "dataset_gb": dataset_gb,
+        "models_gb": models_gb,
+        "reclaimable_caches_gb": None if not volumes else 0.0,
+        "reclaimable_uninstall_gb": None,
+        "note": "exact byte sizes for docker images/volumes are reported by docker; dataset/models measured directly",
+    }
+
+
+def run_cleanup(mode):
+    """Remove strictly whitelisted MT-Real2Sim docker resources. Never touches repo code,
+    dataset/, models/, or any non-whitelisted docker object. Returns list of action lines."""
+    actions = []
+    if mode not in ("caches", "uninstall"):
+        raise ValueError("invalid cleanup mode")
+
+    def dock(args, label):
+        rc, out = _run(["docker"] + args, timeout=60)
+        actions.append("%s -> rc=%s" % (label, rc))
+        return rc
+
+    if mode == "caches":
+        for name in CLEANUP_CONTAINERS:
+            rc, out = _run(["docker", "inspect", "-f", "{{.State.Status}}", name], timeout=8)
+            if rc == 0 and out.strip() in ("exited", "created", "dead"):
+                dock(["rm", name], "remove stopped container " + name)
+        for vol in _docker_lines(["volume", "ls", "--format", "{{.Name}}"]):
+            if vol.startswith(CLEANUP_VOLUME_PREFIXES):
+                dock(["volume", "rm", vol], "remove cache volume " + vol)
+        actions.append("caches cleaned; images, dataset/ and models/ preserved")
+        return actions
+
+    # uninstall
+    for name in CLEANUP_CONTAINERS:
+        rc, _out = _run(["docker", "inspect", name], timeout=8)
+        if rc == 0:
+            dock(["rm", "-f", name], "remove container " + name)
+    for img in CLEANUP_IMAGES:
+        rc, _out = _run(["docker", "image", "inspect", img], timeout=8)
+        if rc == 0:
+            dock(["rmi", img], "remove image " + img)
+    for vol in _docker_lines(["volume", "ls", "--format", "{{.Name}}"]):
+        if vol.startswith(CLEANUP_VOLUME_PREFIXES):
+            dock(["volume", "rm", vol], "remove volume " + vol)
+    for f in (DESKTOP_FILE, LAUNCHER_FILE):
+        try:
+            if f.exists():
+                f.unlink()
+                actions.append("removed " + str(f))
+        except OSError as exc:
+            actions.append("could not remove %s: %s" % (f, exc))
+    actions.append("uninstall complete; repo code, dataset/ and models/ preserved")
+    return actions
+
+
 # ---------------------------------------------------------------- install planner
 
 def compute_plan(sel, pf):
@@ -323,6 +519,7 @@ class InstallWorker:
     def reset(self):
         self.running = False
         self.cancelled = False
+        self.cancel_event = threading.Event()
         self.error = ""
         self.current_step = ""
         self.steps = []
@@ -348,6 +545,7 @@ class InstallWorker:
     def cancel(self):
         with self.lock:
             self.cancelled = True
+            self.cancel_event.set()
             proc = self.proc
         if proc and proc.poll() is None:
             try:
@@ -418,6 +616,52 @@ class InstallWorker:
                 self.current_step = ""
             _write_state({"last_install": {"done": self.done, "error": self.error, "ts": int(time.time())}})
 
+    def _download_release_assets(self, sel, env):
+        tracks = sel.get("tracks", {})
+        wanted = set()
+        if tracks.get("ons2"):
+            wanted.add("ons2")
+        if tracks.get("rua"):
+            wanted.add("rua")
+        mirror = sel.get("mirror", "global")
+        custom_base = (sel.get("asset_mirror_base") or os.environ.get("MT_ASSET_MIRROR_BASE") or "").strip().rstrip("/")
+        failures = 0
+        saw_404_only = True
+        for asset in load_asset_manifest():
+            if asset.get("track") not in wanted:
+                continue
+            dest = REPO / "dataset" / asset["name"]
+            if dest.exists():
+                continue
+            urls = []
+            if custom_base:
+                urls.append(custom_base + "/" + asset["name"])
+            if mirror == "china":
+                urls.append(asset.get("china_mirror_url", ""))
+                urls.append(asset.get("github_url", ""))
+            else:
+                urls.append(asset.get("github_url", ""))
+            urls = [u for u in urls if u]
+            self.log("auto-downloading %s (%s MB, %s)" % (asset["name"], asset.get("size_mb", "?"), asset.get("license", "")))
+            try:
+                download_with_resume_and_verify(urls, dest, asset.get("sha256", ""), self.log, self.cancel_event)
+            except InterruptedError:
+                self.log("asset download cancelled")
+                return 1
+            except Exception as exc:
+                msg = str(exc)
+                failures += 1
+                if "HTTP 404" not in msg:
+                    saw_404_only = False
+                self.log("WARN: could not auto-download %s: %s" % (asset["name"], msg[:300]))
+        if failures:
+            if saw_404_only:
+                self.log("WARN: release assets are not yet uploaded to GitHub Releases (HTTP 404). "
+                         "Download them manually when published, or drop the .usdz files into dataset/ and rerun this step.")
+            else:
+                self.log("WARN: some assets could not be downloaded automatically; you can drop the .usdz files into dataset/ and rerun this step.")
+        return 0
+
     def _mark(self, sid, state):
         with self.lock:
             for s in self.steps:
@@ -447,13 +691,19 @@ class InstallWorker:
             adir = (sel.get("assets_dir") or "").strip()
             if adir:
                 cmd += ["--assets-dir", adir]
-            return self._spawn(cmd, env=env)
+            rc = self._spawn(cmd, env=env)
+            if rc != 0 or self.cancelled:
+                return rc
+            return self._download_release_assets(sel, env)
 
         if sid == "build_isaac":
             return self._spawn(["bash", "scripts/setup.sh", "--build-isaac"], env=env)
 
         if sid == "build_ros2":
-            return self._spawn(["bash", "scripts/setup.sh", "--build-ros2"], env=env)
+            cmd = ["bash", "scripts/setup.sh", "--build-ros2"]
+            if sel.get("force_rebuild"):
+                cmd.append("--no-pull")
+            return self._spawn(cmd, env=env)
 
         if sid == "download_rua_models":
             try:
@@ -607,12 +857,21 @@ input[type=text],input[type=password]{border:1px solid var(--line);border-radius
 .big-launch{font-size:17px;padding:15px 22px;border-radius:14px}
 .tips{font-size:13px;color:var(--muted);margin-top:12px}
 .tips code{background:#eef3fa;border-radius:6px;padding:2px 6px;font-size:12px}
+.drawer-overlay{position:fixed;inset:0;background:rgba(11,18,32,.45);z-index:40;display:flex;align-items:center;justify-content:center}
+.drawer{background:white;border-radius:18px;width:min(560px,calc(100% - 32px));max-height:86vh;overflow-y:auto;padding:20px 22px;box-shadow:0 24px 70px rgba(11,18,32,.35)}
+.drawer h3{font-size:17px;margin:0 0 4px}
+.disk-row{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid #eef2f7;font-size:13px}
+.disk-row b{font-variant-numeric:tabular-nums}
+.modal-overlay{position:fixed;inset:0;background:rgba(11,18,32,.55);z-index:60;display:flex;align-items:center;justify-content:center}
+.modal{background:white;border-radius:16px;width:min(440px,calc(100% - 40px));padding:20px 22px;box-shadow:0 24px 70px rgba(11,18,32,.4)}
+.modal p{font-size:13.5px;color:var(--muted);margin:6px 0 16px}
 </style>
 </head>
 <body>
 <nav class="topbar"><div class="container topbar-inner">
   <span class="brand">MT-Real2Sim Setup Wizard<b>v0.2.1</b></span>
   <div class="spacer"></div>
+  <button class="btn" onclick="openCleanup()" data-i18n="cleanupBtn">Disk & Cleanup</button>
   <button class="btn" id="refreshBtn" onclick="runPreflight()" data-i18n="refresh">Refresh Check</button>
   <div class="langswitch"><button id="langEn" onclick="setLang('en')">EN</button><button id="langZh" onclick="setLang('zh')">中文</button></div>
 </div></nav>
@@ -685,6 +944,7 @@ input[type=text],input[type=password]{border:1px solid var(--line);border-radius
       <div class="row">
         <button class="btn primary big-launch" onclick="launchWebui(this)" data-i18n="launchBtn">Launch MT-Real2Sim Web Console (:8766)</button>
         <button class="btn" onclick="mkShortcut(this)" data-i18n="mkShortcut">Create Desktop Icon</button>
+        <button class="btn" onclick="openCleanup()" data-i18n="cleanupBtn">Disk & Cleanup</button>
       </div>
       <div class="tips" data-i18n-html="tipsHtml">
         ONS2: pick the <code>inspection_rm</code> scene + a robot and click Launch. Fast-RUA: open the <code>#rua</code> tab and run the <code>real_table</code> scanned tabletop task.
@@ -693,10 +953,35 @@ input[type=text],input[type=password]{border:1px solid var(--line);border-radius
   </section>
 </div>
 
+<div id="cleanupDrawer" class="drawer-overlay hidden" onclick="if(event.target===this)closeCleanup()">
+  <div class="drawer">
+    <h3 data-i18n="cleanupTitle">Disk & Cleanup</h3>
+    <div class="kv" data-i18n="cleanupSub">MT-Real2Sim Docker images, cache volumes and local asset sizes.</div>
+    <div id="diskBreakdown" style="margin:12px 0"><div class="kv" data-i18n="loading">Loading…</div></div>
+    <div class="row">
+      <button class="btn" onclick="confirmCleanup('caches')" data-i18n="cleanCaches">Clean Shader/Sim Caches</button>
+      <button class="btn danger" onclick="confirmCleanup('uninstall')" data-i18n="uninstallBtn">Uninstall Images & Volumes</button>
+      <div class="spacer"></div>
+      <button class="btn" onclick="closeCleanup()" data-i18n="close">Close</button>
+    </div>
+    <div id="cleanupResult" class="kv" style="margin-top:10px;white-space:pre-wrap"></div>
+  </div>
+</div>
+<div id="confirmModal" class="modal-overlay hidden">
+  <div class="modal">
+    <h3 id="confirmTitle"></h3>
+    <p id="confirmBody"></p>
+    <div class="row">
+      <button class="btn danger" id="confirmYes" onclick="runCleanupConfirmed(this)"></button>
+      <button class="btn" onclick="document.getElementById('confirmModal').classList.add('hidden')" data-i18n="cancel2">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const I18N = {
-en:{refresh:'Refresh Check',st1:'1. System Check',st2:'2. Select Modules',st3:'3. Install Progress',st4:'4. Launch',t1title:'System Check',probing:'Probing system…',next2:'Continue to Module Selection',t2title:'Select Modules',trkOns2T:'ONS2 Mobile Navigation',trkOns2D:'RM arena scene, ROS 2 Jazzy image, waypoint missions',trkRuaT:'Fast-RUA Tabletop Manipulation',trkRuaD:'Franka arm sim, VLM/SAM3 model weights, scanned tabletop',trkConvT:'Q9000 Converter Tools',trkConvD:'Python deps for scan-to-sim scene conversion',mirrorT:'Download Mirror',mirrorG:'Global (default)',mirrorC:'China Mirror',mirrorCD:'Tsinghua PyPI · hf-mirror.com',assetDirL:'Local assets directory (optional — folder containing downloaded .usdz files)',hfL:'HuggingFace token (memory only, never saved — needed for gated facebook/sam3)',scutT:'Create Desktop Shortcut',scutD:'Adds an MT-Real2Sim launcher to your applications menu',licT:'I accept CC BY-NC-SA 4.0',licD:'Required for the scanned scene & robot data assets',back:'Back',startInst:'Start Installation',t3title:'Install Progress',cancel:'Cancel',copyDiag:'Copy Diagnostic Report',t4title:'Launch',doneMsg:'Setup is complete — everything is ready.',launchBtn:'Launch MT-Real2Sim Web Console (:8766)',mkShortcut:'Create Desktop Icon',tipsHtml:'ONS2: pick the <code>inspection_rm</code> scene + a robot and click Launch. Fast-RUA: open the <code>#rua</code> tab and run the <code>real_table</code> scanned tabletop task.',pass:'OK',warn:'Check',fail:'Missing',copy:'Copy',copied:'Copied',est:'Estimated download',ready:'already ready',willrun:'will install',blocked:'Resolve the blockers above before installing.',planReady:'Plan ready.',launched:'Web Console is starting — opening ',launchFail:'Could not start the Web Console; see /tmp/mt_real2sim_webui.log',shortcutOk:'Desktop icon created.',diagCopied:'Diagnostic report copied.',running:'running',done:'done',skipped:'skipped',failed:'failed',cancelled:'cancelled',wait:'waiting'},
-zh:{refresh:'重新检查',st1:'1. 系统检查',st2:'2. 选择模块',st3:'3. 安装进度',st4:'4. 启动',t1title:'系统检查',probing:'正在检测系统…',next2:'继续选择模块',t2title:'选择模块',trkOns2T:'ONS2 移动导航',trkOns2D:'RM 巡检场景、ROS 2 Jazzy 镜像、航点任务',trkRuaT:'Fast-RUA 桌面操作',trkRuaD:'Franka 机械臂仿真、VLM/SAM3 模型权重、扫描桌面',trkConvT:'Q9000 场景转换工具',trkConvD:'扫图转仿真场景所需的 Python 依赖',mirrorT:'下载镜像源',mirrorG:'国际源（默认）',mirrorC:'国内镜像',mirrorCD:'清华 PyPI · hf-mirror.com',assetDirL:'本地资产目录（可选——已下载 .usdz 文件所在目录）',hfL:'HuggingFace 令牌（仅内存使用，绝不落盘——门控模型 facebook/sam3 需要）',scutT:'创建桌面快捷方式',scutD:'在应用菜单中添加 MT-Real2Sim 启动器',licT:'我同意 CC BY-NC-SA 4.0 授权',licD:'扫描场景与机器人数据资产需要',back:'上一步',startInst:'开始安装',t3title:'安装进度',cancel:'取消',copyDiag:'复制诊断报告',t4title:'启动',doneMsg:'安装完成——一切就绪。',launchBtn:'启动 MT-Real2Sim Web 控制台（:8766）',mkShortcut:'创建桌面图标',tipsHtml:'ONS2：选择 <code>inspection_rm</code> 场景与机器人后点击启动。Fast-RUA：打开 <code>#rua</code> 标签页并运行 <code>real_table</code> 扫描桌面任务。',pass:'正常',warn:'注意',fail:'缺失',copy:'复制',copied:'已复制',est:'预计下载量',ready:'已就绪',willrun:'将安装',blocked:'请先解决上述阻断项再安装。',planReady:'方案已就绪。',launched:'Web 控制台正在启动——正在打开 ',launchFail:'无法启动 Web 控制台，请查看 /tmp/mt_real2sim_webui.log',shortcutOk:'桌面图标已创建。',diagCopied:'诊断报告已复制。',running:'进行中',done:'完成',skipped:'已跳过',failed:'失败',cancelled:'已取消',wait:'等待'}
+en:{refresh:'Refresh Check',st1:'1. System Check',st2:'2. Select Modules',st3:'3. Install Progress',st4:'4. Launch',t1title:'System Check',probing:'Probing system…',next2:'Continue to Module Selection',t2title:'Select Modules',trkOns2T:'ONS2 Mobile Navigation',trkOns2D:'RM arena scene, ROS 2 Jazzy image, waypoint missions',trkRuaT:'Fast-RUA Tabletop Manipulation',trkRuaD:'Franka arm sim, VLM/SAM3 model weights, scanned tabletop',trkConvT:'Q9000 Converter Tools',trkConvD:'Python deps for scan-to-sim scene conversion',mirrorT:'Download Mirror',mirrorG:'Global (default)',mirrorC:'China Mirror',mirrorCD:'Tsinghua PyPI · hf-mirror.com',assetDirL:'Local assets directory (optional — folder containing downloaded .usdz files)',hfL:'HuggingFace token (memory only, never saved — needed for gated facebook/sam3)',scutT:'Create Desktop Shortcut',scutD:'Adds an MT-Real2Sim launcher to your applications menu',licT:'I accept CC BY-NC-SA 4.0',licD:'Required for the scanned scene & robot data assets',back:'Back',startInst:'Start Installation',t3title:'Install Progress',cancel:'Cancel',copyDiag:'Copy Diagnostic Report',t4title:'Launch',doneMsg:'Setup is complete — everything is ready.',launchBtn:'Launch MT-Real2Sim Web Console (:8766)',mkShortcut:'Create Desktop Icon',tipsHtml:'ONS2: pick the <code>inspection_rm</code> scene + a robot and click Launch. Fast-RUA: open the <code>#rua</code> tab and run the <code>real_table</code> scanned tabletop task. 60-second first-run demos: use the <code>60s First-Run Demo: RM Arena Patrol</code> button on the ONS2 tab or <code>60s First-Run Demo: Tabletop Grasp</code> in the RUA workspace.',pass:'OK',warn:'Check',fail:'Missing',copy:'Copy',copied:'Copied',est:'Estimated download',ready:'already ready',willrun:'will install',blocked:'Resolve the blockers above before installing.',planReady:'Plan ready.',launched:'Web Console is starting — opening ',launchFail:'Could not start the Web Console; see /tmp/mt_real2sim_webui.log',shortcutOk:'Desktop icon created.',diagCopied:'Diagnostic report copied.',running:'running',done:'done',skipped:'skipped',failed:'failed',cancelled:'cancelled',wait:'waiting',cleanupBtn:'Disk & Cleanup',cleanupTitle:'Disk & Cleanup',cleanupSub:'MT-Real2Sim Docker images, cache volumes and local asset sizes. Repo code, dataset/ and models/ are never touched.',loading:'Loading…',cleanCaches:'Clean Shader/Sim Caches',uninstallBtn:'Uninstall Images & Volumes',close:'Close',cancel2:'Cancel',confirmCachesT:'Clean simulation caches?',confirmCachesB:'This removes stopped MT-Real2Sim containers and isaac62-* shader/sim cache volumes. Docker images, dataset/ and models/ are preserved.',confirmUninstallT:'Uninstall MT-Real2Sim images?',confirmUninstallB:'This removes the MT-Real2Sim containers, both Docker images, isaac62-* volumes and the desktop shortcut. Repo code, dataset/ and models/ are preserved. You can reinstall anytime with this wizard.',confirmGo:'Yes, proceed',cleanupDone:'Cleanup finished.',cleanupFail:'Cleanup failed',firstRunTips:'60-second first-run demos: in the Web Console, use <code>60s First-Run Demo: RM Arena Patrol</code> on the ONS2 tab or <code>60s First-Run Demo: Tabletop Grasp</code> in the RUA workspace.'},
+zh:{refresh:'重新检查',st1:'1. 系统检查',st2:'2. 选择模块',st3:'3. 安装进度',st4:'4. 启动',t1title:'系统检查',probing:'正在检测系统…',next2:'继续选择模块',t2title:'选择模块',trkOns2T:'ONS2 移动导航',trkOns2D:'RM 巡检场景、ROS 2 Jazzy 镜像、航点任务',trkRuaT:'Fast-RUA 桌面操作',trkRuaD:'Franka 机械臂仿真、VLM/SAM3 模型权重、扫描桌面',trkConvT:'Q9000 场景转换工具',trkConvD:'扫图转仿真场景所需的 Python 依赖',mirrorT:'下载镜像源',mirrorG:'国际源（默认）',mirrorC:'国内镜像',mirrorCD:'清华 PyPI · hf-mirror.com',assetDirL:'本地资产目录（可选——已下载 .usdz 文件所在目录）',hfL:'HuggingFace 令牌（仅内存使用，绝不落盘——门控模型 facebook/sam3 需要）',scutT:'创建桌面快捷方式',scutD:'在应用菜单中添加 MT-Real2Sim 启动器',licT:'我同意 CC BY-NC-SA 4.0 授权',licD:'扫描场景与机器人数据资产需要',back:'上一步',startInst:'开始安装',t3title:'安装进度',cancel:'取消',copyDiag:'复制诊断报告',t4title:'启动',doneMsg:'安装完成——一切就绪。',launchBtn:'启动 MT-Real2Sim Web 控制台（:8766）',mkShortcut:'创建桌面图标',tipsHtml:'ONS2：选择 <code>inspection_rm</code> 场景与机器人后点击启动。Fast-RUA：打开 <code>#rua</code> 标签页并运行 <code>real_table</code> 扫描桌面任务。60 秒一键试跑：使用 ONS2 标签页的 <code>60 秒一键试跑：RM 赛场巡检</code> 或 RUA 工作区的 <code>60 秒一键试跑：实景桌面抓取</code> 按钮。',pass:'正常',warn:'注意',fail:'缺失',copy:'复制',copied:'已复制',est:'预计下载量',ready:'已就绪',willrun:'将安装',blocked:'请先解决上述阻断项再安装。',planReady:'方案已就绪。',launched:'Web 控制台正在启动——正在打开 ',launchFail:'无法启动 Web 控制台，请查看 /tmp/mt_real2sim_webui.log',shortcutOk:'桌面图标已创建。',diagCopied:'诊断报告已复制。',running:'进行中',done:'完成',skipped:'已跳过',failed:'失败',cancelled:'已取消',wait:'等待',cleanupBtn:'磁盘清理与卸载',cleanupTitle:'磁盘清理与卸载',cleanupSub:'MT-Real2Sim Docker 镜像、缓存卷与本地资产占用。仓库代码、dataset/ 与 models/ 永远不会被触碰。',loading:'加载中…',cleanCaches:'清理着色器/仿真缓存',uninstallBtn:'卸载镜像与缓存卷',close:'关闭',cancel2:'取消',confirmCachesT:'清理仿真缓存？',confirmCachesB:'将移除已停止的 MT-Real2Sim 容器与 isaac62-* 着色器/仿真缓存卷。Docker 镜像、dataset/ 与 models/ 均会保留。',confirmUninstallT:'卸载 MT-Real2Sim 镜像？',confirmUninstallB:'将移除 MT-Real2Sim 容器、两个 Docker 镜像、isaac62-* 缓存卷与桌面快捷方式。仓库代码、dataset/ 与 models/ 均会保留，可随时通过本向导重新安装。',confirmGo:'确认执行',cleanupDone:'清理完成。',cleanupFail:'清理失败',firstRunTips:'60 秒一键试跑：在 Web 控制台中使用 ONS2 标签页的 <code>60 秒一键试跑：RM 赛场巡检</code> 或 RUA 工作区的 <code>60 秒一键试跑：实景桌面抓取</code>。'}
 };
 let lang='en';
 function tr(k){return (I18N[lang]&&I18N[lang][k])||I18N.en[k]||k}
@@ -865,6 +1150,50 @@ async function mkShortcut(btn){
   setTimeout(()=>{btn.textContent=tr('mkShortcut')},2000);
 }
 
+// ---------------- disk & cleanup ----------------
+let cleanupMode=null;
+async function openCleanup(){
+  document.getElementById('cleanupDrawer').classList.remove('hidden');
+  document.getElementById('cleanupResult').textContent='';
+  document.getElementById('diskBreakdown').innerHTML='<div class="kv">'+tr('loading')+'</div>';
+  try{
+    const d=await api('/api/disk-usage');
+    let h='';
+    (d.images||[]).forEach(im=>{
+      h+='<div class="disk-row"><span>Docker image <code>'+im.name+'</code> — '+(im.present?(lang==='zh'?'已安装':'present'):(lang==='zh'?'未安装':'absent'))+'</span><b>'+(im.size||'—')+'</b></div>';
+    });
+    h+='<div class="disk-row"><span>isaac62-* cache volumes</span><b>'+(d.volume_count||0)+'</b></div>';
+    h+='<div class="disk-row"><span>dataset/</span><b>'+d.dataset_gb+' GB</b></div>';
+    h+='<div class="disk-row"><span>models/</span><b>'+d.models_gb+' GB</b></div>';
+    document.getElementById('diskBreakdown').innerHTML=h;
+  }catch(e){
+    document.getElementById('diskBreakdown').innerHTML='<div class="kv">'+String(e)+'</div>';
+  }
+}
+function closeCleanup(){
+  document.getElementById('cleanupDrawer').classList.add('hidden');
+}
+function confirmCleanup(mode){
+  cleanupMode=mode;
+  document.getElementById('confirmTitle').textContent=tr(mode==='caches'?'confirmCachesT':'confirmUninstallT');
+  document.getElementById('confirmBody').textContent=tr(mode==='caches'?'confirmCachesB':'confirmUninstallB');
+  document.getElementById('confirmYes').textContent=tr('confirmGo');
+  document.getElementById('confirmModal').classList.remove('hidden');
+}
+async function runCleanupConfirmed(btn){
+  document.getElementById('confirmModal').classList.add('hidden');
+  btn.disabled=true;
+  const r=await api('/api/cleanup',{mode:cleanupMode,confirm:true});
+  btn.disabled=false;
+  const el=document.getElementById('cleanupResult');
+  if(r.ok){
+    el.textContent=tr('cleanupDone')+'\n'+(r.actions||[]).join('\n');
+  }else{
+    el.textContent=tr('cleanupFail')+': '+(r.error||'');
+  }
+  openCleanup();
+}
+
 // init
 (function(){
   const q=new URLSearchParams(location.search);
@@ -934,6 +1263,11 @@ class WizardHandler(BaseHTTPRequestHandler):
             self._send_json(WORKER.status())
         elif path == "/api/diagnostics":
             self._send_text(self._diagnostics())
+        elif path == "/api/disk-usage":
+            try:
+                self._send_json(disk_usage_report())
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, 500)
         else:
             self._send_json({"error": "not found"}, 404)
 
@@ -971,6 +1305,20 @@ class WizardHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": not msg.startswith("desktop shortcut failed"), "message": scrub_secrets(msg)})
         elif path == "/api/launch-webui":
             self._send_json(self._launch_webui())
+        elif path == "/api/cleanup":
+            mode = payload.get("mode")
+            confirm = payload.get("confirm")
+            if mode not in ("caches", "uninstall"):
+                self._send_json({"ok": False, "error": "invalid mode; must be 'caches' or 'uninstall'"}, 400)
+                return
+            if confirm is not True:
+                self._send_json({"ok": False, "error": "explicit confirm:true is required"}, 400)
+                return
+            try:
+                actions = run_cleanup(mode)
+                self._send_json({"ok": True, "mode": mode, "actions": [scrub_secrets(a) for a in actions]})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": scrub_secrets(str(exc))}, 500)
         else:
             self._send_json({"error": "not found"}, 404)
 
@@ -987,6 +1335,7 @@ class WizardHandler(BaseHTTPRequestHandler):
             "force_rebuild": bool(payload.get("force_rebuild")),
             "create_shortcut": bool(payload.get("create_shortcut")),
             "accept_data_license": bool(payload.get("accept_data_license")),
+            "asset_mirror_base": str(payload.get("asset_mirror_base") or "")[:400],
         }
 
     def _launch_webui(self):

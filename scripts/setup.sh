@@ -13,6 +13,7 @@ DO_INSTALL_PYTHON=0
 DO_INIT_ASSETS=0
 DO_ALL=0
 WITH_CONVERTER=0
+NO_PULL=0
 
 usage() {
   cat <<'USAGE'
@@ -32,6 +33,7 @@ Flags:
   --build-ros2             Build isaac_nav_ros2:jazzy from docker/Dockerfile.ros2
   --install-python         Install host Python dependency pyyaml
   --with-converter         With --install-python, also install Q9000 conversion requirements
+  --no-pull                Skip pulling pre-built ghcr.io images and always build locally
   --init-assets            Create dataset/models directories and copy USDZ assets from --assets-dir
   --assets-dir <dir>       Directory containing downloaded USDZ/model assets (default: ./dataset)
   --all                    Run check, build both images, install Python deps, init assets, and xhost setup
@@ -192,6 +194,16 @@ build_isaac() {
 build_ros2() {
   need_repo_file docker/Dockerfile.ros2
   command -v docker >/dev/null 2>&1 || fail "docker is not installed"
+  local remote="${MT_ROS2_IMAGE:-ghcr.io/manifoldtechltd/isaac_nav_ros2:jazzy}"
+  if ((NO_PULL)); then
+    log "skipping pre-built image pull (--no-pull)"
+  elif docker pull "$remote"; then
+    log "using pre-built image $remote"
+    docker tag "$remote" isaac_nav_ros2:jazzy
+    return 0
+  else
+    log "pre-built image unavailable; falling back to local build"
+  fi
   log "building isaac_nav_ros2:jazzy"
   docker build -f "$REPO_ROOT/docker/Dockerfile.ros2" -t isaac_nav_ros2:jazzy "$REPO_ROOT/docker"
 }
@@ -312,6 +324,7 @@ while (($#)); do
     --build-ros2) DO_BUILD_ROS2=1 ;;
     --install-python) DO_INSTALL_PYTHON=1 ;;
     --with-converter) WITH_CONVERTER=1 ;;
+    --no-pull) NO_PULL=1 ;;
     --init-assets) DO_INIT_ASSETS=1 ;;
     --assets-dir) shift; [[ $# -gt 0 ]] || fail "--assets-dir requires a value"; ASSETS_DIR="$1" ;;
     --all) DO_ALL=1 ;;

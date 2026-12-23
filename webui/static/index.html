@@ -142,6 +142,7 @@
       <div class="muted" data-i18n="spawnNote">备注：可通过下方地图选点选择一个想要的起点（拖动定朝向），再点「填入最后选点」或手动填入此处来控制启动；留空则使用场景默认起点。</div>
       <div class="row" style="margin-top:10px">
         <button class="primary" onclick="doLaunch()" data-i18n="btnLaunch">一键启动</button>
+        <button type="button" id="btnFirstRunOns2" class="primary" style="background:#11845b;border-color:#11845b" onclick="firstRunOns2Demo()" data-i18n="btnFirstRunOns2">60 秒一键试跑：RM 赛场巡检</button>
         <button onclick="doStop()" data-i18n="btnStop">停止</button>
         <button onclick="doRestart()" data-i18n="btnRestart">重启</button>
         <button onclick="doTeleport()" data-i18n="btnTeleport">传送回起点</button>
@@ -256,6 +257,7 @@
           <span class="badge idle" id="svcVlm">VLM :18080</span>
           <span class="badge idle" id="svcGpu">GPU</span>
           <button class="small primary" id="ruaStartBtn" onclick="ruaStack('start')" data-i18n="ruaStart">一键启动 RUA</button>
+          <button type="button" class="small primary" id="btnFirstRunRua" style="background:#11845b;border-color:#11845b" onclick="firstRunRuaDemo()" data-i18n="btnFirstRunRua">60 秒一键试跑：实景桌面抓取</button>
           <button class="small danger" id="ruaStopBtn" onclick="ruaStack('stop')" data-i18n="ruaStop">停止 RUA</button>
           <button class="small" id="ruaGuiBtn" onclick="ruaOpenGui()" data-i18n="ruaGui">打开 Isaac GUI</button>
         </div>
@@ -409,6 +411,10 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="firstRunBanner" style="display:none;position:fixed;left:18px;bottom:18px;z-index:60;background:#0e1726;color:#dbeafe;border:1px solid #2c3f5c;border-radius:12px;padding:10px 14px;font-size:13px;max-width:420px;box-shadow:0 10px 30px rgba(0,0,0,.4)">
+  <span id="firstRunText"></span>
+  <button type="button" class="small" style="margin-left:10px" onclick="cancelFirstRun()" data-i18n="frCancel">取消</button>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -426,6 +432,7 @@ const I18N = {
     fillLastWp: '填入最后选点', clearBtn: '清空',
     spawnNote: '备注：可通过下方地图选点选择一个想要的起点（拖动定朝向），再点「填入最后选点」或手动填入此处来控制启动；留空则使用场景默认起点。',
     btnLaunch: '一键启动', btnStop: '停止', btnRestart: '重启', btnTeleport: '传送回起点',
+    btnFirstRunOns2: '60 秒一键试跑：RM 赛场巡检', btnFirstRunRua: '60 秒一键试跑：实景桌面抓取', frCancel: '取消',
     btnStop2: '停止', btnStop3: '停止', browse: '浏览', browse2: '浏览', browse3: '浏览',
     launchNote: '启动 = 停旧栈 → 起仿真 → 等传感器 → 起桥接 →（ONS2 模式再启导航栈）。启动需 1–5 分钟（NuRec 加载）。',
     recording: '录制', bagName: 'bag 名称', videoName: '视频名称', saveDir: '保存目录', saveDir2: '保存目录',
@@ -451,6 +458,16 @@ const I18N = {
     bagIdle: 'bag 空闲', videoIdle: '录屏空闲',
     bagRecording: 'bag 录制中', videoRecording: '录屏中',
     mapNotLoaded: '地图未加载',
+    frNeedScene: '需要 inspection_rm 场景资产：请先完成数据集安装（dataset/inspection_rm_v2_gaussroot.usdz）',
+    frLaunching: '正在启动 inspection_rm + Go2 + ONS2（首次加载 NuRec 需 1–5 分钟）…',
+    frWaiting: '等待传感器与桥接上线…',
+    frMissionSent: 'RM 赛场 3 航点巡检任务已下发，正在自动执行！',
+    frAlreadyRunning: 'inspection_rm + ONS2 已在运行，直接下发巡检任务…',
+    frTimeout: '等待超时：传感器未上线，请检查启动日志后重试',
+    frCancelled: '已取消一键试跑',
+    frRuaStarting: '正在启动 RUA 服务栈（Arm Sim + SAM3 + VLM，约 30–40 秒）…',
+    frRuaWaiting: '等待 RUA 服务上线…',
+    frRuaSent: '实景桌面抓取任务已下发：Put the blue cube into the red box',
     pickModeOff: '标点模式已关闭：点击「✚ 标点模式」按钮开启',
     dragCancelled: '已取消本次拖拽标点',
     yawUpdated: '已更新 {name} 朝向：{deg}°',
@@ -521,6 +538,7 @@ const I18N = {
     fillLastWp: 'Use Last Waypoint', clearBtn: 'Clear',
     spawnNote: 'Note: pick a spawn point on the map below (drag to set heading), then click "Use Last Waypoint" or fill in manually; leave empty to use the scene default.',
     btnLaunch: 'Launch', btnStop: 'Stop', btnRestart: 'Restart', btnTeleport: 'Teleport to Spawn',
+    btnFirstRunOns2: '60s First-Run Demo: RM Arena Patrol', btnFirstRunRua: '60s First-Run Demo: Tabletop Grasp', frCancel: 'Cancel',
     btnStop2: 'Stop', btnStop3: 'Stop', browse: 'Browse', browse2: 'Browse', browse3: 'Browse',
     launchNote: 'Launch = stop old stack → start sim → wait sensors → start bridge → (ONS2 mode: nav stack). Takes 1–5 min (NuRec loading).',
     recording: 'Recording', bagName: 'bag name', videoName: 'video name', saveDir: 'Save dir', saveDir2: 'Save dir',
@@ -545,6 +563,16 @@ const I18N = {
     bagIdle: 'bag idle', videoIdle: 'video idle',
     bagRecording: 'recording bag', videoRecording: 'recording video',
     mapNotLoaded: 'Map not loaded',
+    frNeedScene: 'The inspection_rm scene asset is required: finish dataset setup first (dataset/inspection_rm_v2_gaussroot.usdz)',
+    frLaunching: 'Launching inspection_rm + Go2 + ONS2 (first NuRec load takes 1–5 min)…',
+    frWaiting: 'Waiting for sensors and bridge to come online…',
+    frMissionSent: 'RM Arena 3-waypoint patrol mission sent — running autonomously!',
+    frAlreadyRunning: 'inspection_rm + ONS2 already running; sending the patrol mission directly…',
+    frTimeout: 'Timed out waiting for sensors; check the launch logs and retry',
+    frCancelled: 'First-run demo cancelled',
+    frRuaStarting: 'Starting the RUA service stack (Arm Sim + SAM3 + VLM, ~30–40 s)…',
+    frRuaWaiting: 'Waiting for RUA services to come online…',
+    frRuaSent: 'Tabletop grasp task sent: Put the blue cube into the red box',
     pickModeOff: 'Pick mode is off: click the "✚ Pick mode" button to enable',
     dragCancelled: 'Drag cancelled',
     yawUpdated: 'Updated {name} heading: {deg}°',
@@ -953,6 +981,112 @@ function fillSpawnFromLastWp() {
   toast(t('spawnFilled'));
 }
 function clearSpawn() { $('spawnX').value = ''; $('spawnY').value = ''; $('spawnYaw').value = ''; }
+// ---------------- 60-second first-run demos ----------------
+const FR = {cancelled:false, running:false};
+const FR_RM_WAYPOINTS = [
+  {name:'N1', x:11.0, y:3.5, yaw:1.929, dwell_sec:2.0},
+  {name:'N2', x:4.5, y:2.5, yaw:-2.988, dwell_sec:2.0},
+  {name:'N3', x:0.0, y:1.5, yaw:-2.922, dwell_sec:2.0}
+];
+function frShow(msg) {
+  const b = $('firstRunBanner');
+  b.style.display = 'block';
+  $('firstRunText').textContent = msg;
+}
+function frHide() { $('firstRunBanner').style.display = 'none'; }
+function cancelFirstRun() {
+  FR.cancelled = true;
+  frHide();
+  toast(t('frCancelled'));
+}
+function frSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function firstRunOns2Demo() {
+  if (FR.running) return;
+  const sceneSel = $('scene');
+  const hasRm = Array.from(sceneSel.options).some(o => o.value === 'inspection_rm');
+  if (!hasRm) { alert(t('frNeedScene')); return; }
+  FR.running = true; FR.cancelled = false;
+  try {
+    sceneSel.value = 'inspection_rm';
+    $('robot').value = 'go2';
+    $('mode').value = 'ons2';
+    const st0 = await api('/api/status');
+    const sim0 = (st0 && st0.sim) || {};
+    const already = sim0.launch && sim0.launch.scene === 'inspection_rm' && sim0.launch.mode === 'ons2' && sim0.state === 'normal';
+    if (already) {
+      frShow(t('frAlreadyRunning'));
+    } else {
+      frShow(t('frLaunching'));
+      await doLaunch();
+    }
+    const deadline = Date.now() + 6 * 60 * 1000;
+    let online = already;
+    while (!online && Date.now() < deadline) {
+      if (FR.cancelled) return;
+      await frSleep(5000);
+      const st = await api('/api/status');
+      const sim = (st && st.sim) || {};
+      const sn = sim.sensors || {};
+      frShow(t('frWaiting') + ' pc=' + (sn.pc || 0) + ' img=' + (sn.img || 0) + ' imu=' + (sn.imu || 0));
+      online = sim.state === 'normal' && ((sn.pc || 0) > 0 || (sn.img || 0) > 0);
+    }
+    if (FR.cancelled) return;
+    if (!online) {
+      frHide();
+      toast(t('frTimeout'), 6000);
+      return;
+    }
+    const r = await api('/api/mission/start', {waypoints: FR_RM_WAYPOINTS.map(w => Object.assign({}, w)), loop: false, temporary: false});
+    frHide();
+    if (r.ok) toast(t('frMissionSent'), 7000);
+    else toast(t('failedPrefix', {err: r.error || 'mission failed'}), 6000);
+  } finally {
+    FR.running = false;
+    if (!FR.cancelled) frHide();
+  }
+}
+
+async function firstRunRuaDemo() {
+  if (FR.running) return;
+  FR.running = true; FR.cancelled = false;
+  try {
+    RUA.currentTask = 'real_table';
+    $('instrInput').value = 'Put the blue cube into the red box';
+    $('maxTurnsInput').value = 18;
+    const r0 = await api('/api/rua/status');
+    const svc0 = (r0 && r0.services) || {};
+    const online0 = svc0.arm_sim && svc0.arm_sim.ok && svc0.vlm && svc0.vlm.ok;
+    if (!online0) {
+      frShow(t('frRuaStarting'));
+      await api('/api/rua/stack', {action: 'start', service: 'all', headless: true});
+    }
+    const deadline = Date.now() + 4 * 60 * 1000;
+    let online = online0;
+    while (!online && Date.now() < deadline) {
+      if (FR.cancelled) return;
+      await frSleep(4000);
+      frShow(t('frRuaWaiting'));
+      const rs = await api('/api/rua/status');
+      const svc = (rs && rs.services) || {};
+      online = svc.arm_sim && svc.arm_sim.ok && svc.vlm && svc.vlm.ok;
+    }
+    if (FR.cancelled) return;
+    if (!online) {
+      frHide();
+      toast(t('frTimeout'), 6000);
+      return;
+    }
+    frHide();
+    await ruaEpisodeStart();
+    toast(t('frRuaSent'), 7000);
+    pollRuaStatus();
+  } finally {
+    FR.running = false;
+    if (!FR.cancelled) frHide();
+  }
+}
+
 async function doLaunch() {
   const scene = $('scene').value;
   if (!scene) return toast(t('needScene'));

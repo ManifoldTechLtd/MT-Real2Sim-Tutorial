@@ -20,9 +20,26 @@ a{color:inherit} .container{width:min(1180px,calc(100% - 44px));margin:0 auto}.e
 .hero{position:relative;padding:88px 0 66px;overflow:hidden;background:radial-gradient(circle at 20% 10%,rgba(37,99,235,.14),transparent 34%),radial-gradient(circle at 84% 24%,rgba(8,145,178,.12),transparent 32%),linear-gradient(#fff,#f8fbff)}.hero-grid{display:block;max-width:100%}.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid #bed0f4;background:#f1f6ff;color:#1d4ed8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}.hero h1{font-size:clamp(42px,6vw,72px);line-height:.98;letter-spacing:-.055em;margin:20px 0 18px}.hero h1 span{color:var(--blue)}.hero p.lead{font-size:19px;color:var(--muted);max-width:980px;margin:0 0 28px}.cta{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:11px 16px;text-decoration:none;border:1px solid var(--line);font-weight:800;font-size:14px;background:white;color:var(--ink);cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:white;box-shadow:0 10px 28px rgba(37,99,235,.24)}.btn.dark{background:var(--ink);border-color:var(--ink);color:white}.btn:hover{transform:translateY(-1px)}
 section{padding:72px 0}.section-alt{background:var(--wash)}.section-head{display:flex;justify-content:space-between;gap:24px;align-items:end;margin-bottom:28px}.section-head h2{font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.035em;margin:8px 0 0}.section-head p{max-width:650px;color:var(--muted);margin:0}
 .demo-placeholder-grid{display:grid;grid-template-columns:1fr;gap:18px;margin-top:18px}.ons-placeholder{margin-top:18px;border:1px dashed #aebdd2;background:#fbfdff;border-radius:18px;padding:22px;display:flex;align-items:center;justify-content:space-between;gap:20px}.placeholder-icon{width:74px;height:48px;border-radius:12px;background:linear-gradient(135deg,#dbeafe,#ecfeff);border:1px solid #bfd3ef;display:flex;align-items:center;justify-content:center;color:var(--blue);font-weight:900}
-.gallery-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.gal-card{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 28px rgba(15,23,42,.05);cursor:pointer;transition:transform .15s}.gal-card:hover{transform:translateY(-2px);border-color:#9db8e7}.gal-frame{aspect-ratio:16/10;position:relative;background:linear-gradient(135deg,#f0f5fd,#e8f1fb 45%,#f4f9ff);overflow:hidden;display:flex;align-items:center;justify-content:center}.gal-frame:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(37,99,235,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.055) 1px,transparent 1px);background-size:26px 26px}.gal-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.gal-num{position:absolute;top:10px;left:14px;font-size:30px;font-weight:900;letter-spacing:-.04em;color:rgba(37,99,235,.22)}.gal-badge{position:absolute;top:12px;right:12px;font-size:10.5px;font-weight:850;color:#1d4ed8;background:rgba(239,245,255,.92);border:1px solid #c9d9fb;border-radius:999px;padding:3px 9px}.gal-ph{text-align:center;position:relative;z-index:1;color:#7c8fb0}.gal-ph svg{display:block;margin:0 auto 6px;opacity:.55}.gal-ph span{font-size:11.5px;font-weight:750}.gal-body{padding:13px 15px}.gal-body b{display:block;font-size:14px;margin-bottom:3px}.gal-body span{font-size:12.5px;color:var(--muted)}
-@media (max-width:900px){.gallery-grid{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:560px){.gallery-grid{grid-template-columns:1fr}}
+.showcase-stage{background:white;border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:0 12px 30px rgba(15,23,42,.06);margin-bottom:16px}
+.stage-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stage-badge{font-size:11px;font-weight:850;color:#1d4ed8;background:#eff5ff;border:1px solid #c9d9fb;border-radius:999px;padding:3px 10px}
+.stage-title{font-size:16px;font-weight:850;letter-spacing:-.01em;flex:1;min-width:160px}
+.stage-counter{font-size:12px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.gif-pill{font-size:10.5px;font-weight:850;color:#0f766e;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:999px;padding:3px 9px}
+.stage-nav{display:flex;gap:6px}
+.stage-nav button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#f8fafc;color:var(--ink);font-size:14px;font-weight:800;cursor:pointer}
+.stage-nav button:hover{border-color:var(--blue);color:var(--blue)}
+.showcase-frame{background:#0b1220;border-radius:14px;overflow:hidden;aspect-ratio:16/9;max-height:440px;width:100%;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.showcase-frame img{width:100%;height:100%;max-height:440px;object-fit:contain;display:block}
+.stage-desc{margin-top:10px;font-size:13.5px;color:var(--muted)}
+.filmstrip-wrap{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px}
+.film-card{flex:0 0 184px;scroll-snap-align:start;border:2px solid var(--line);border-radius:13px;overflow:hidden;background:white;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.film-card:hover{border-color:#9db8e7}
+.film-card.active{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.film-thumb{aspect-ratio:16/10;position:relative;background:#0b1220}
+.film-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.film-num{position:absolute;top:6px;left:8px;font-size:15px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.film-cap{padding:7px 10px;font-size:11.5px;font-weight:750;line-height:1.35}
 .track-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.track-card{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:0 12px 36px rgba(15,23,42,.055);position:relative;overflow:hidden}.track-card:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,var(--blue),var(--cyan))}.track-card.track-b:before{background:linear-gradient(90deg,var(--orange),var(--gold))}.track-card h3{font-size:25px;margin:5px 0 8px;letter-spacing:-.02em}.track-card ul{padding-left:20px;margin:15px 0 0;color:var(--muted)}.track-card li{margin:7px 0}.tagrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.tag{font-size:12px;font-weight:800;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:999px;padding:5px 9px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.tabbtn{border:1px solid var(--line);background:white;color:var(--muted);font-weight:800;border-radius:999px;padding:9px 14px;cursor:pointer}.tabbtn.active{background:var(--ink);border-color:var(--ink);color:white}.diagram-card{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}.diagram-frame{background:#f8fafc;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:zoom-in;display:flex;align-items:center;justify-content:center;min-height:320px}.diagram-frame img{width:100%;display:block;object-fit:contain}.diagram-caption{padding:16px 4px 0;color:var(--muted)}.diagram-panel{display:none;margin:0;width:100%}.diagram-panel.active{display:block}.diagram-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:12px}.diagram-toolbar .diagram-title{font-weight:850;font-size:15px}.diagram-counter{font-size:11px;font-weight:850;color:#1d4ed8;background:#eff5ff;border:1px solid #c9d9fb;border-radius:999px;padding:3px 9px}.diagram-nav{margin-left:auto;display:flex;gap:6px}.diagram-nav button{border:1px solid var(--line);background:white;border-radius:9px;width:32px;height:32px;font-size:15px;font-weight:900;cursor:pointer;color:var(--ink)}.diagram-nav button:hover{background:#f0f4f9}.lightbox{position:fixed;inset:0;background:rgba(5,10,20,.88);z-index:100;display:none;align-items:center;justify-content:center;padding:28px}.lightbox.open{display:flex}.lightbox img{max-width:96vw;max-height:90vh;border-radius:12px;background:white;box-shadow:0 20px 90px rgba(0,0,0,.5)}.lightbox button{position:absolute;top:20px;right:22px;border:0;border-radius:999px;background:white;color:var(--ink);font-weight:900;font-size:22px;width:42px;height:42px;cursor:pointer}
 .metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.bench-sub{font-size:21px;letter-spacing:-.02em;margin:38px 0 6px}.bench-sub-first{margin-top:6px}.bench-subsub{color:var(--muted);font-size:13px;margin:0 0 16px;max-width:980px}.metric{background:white;border:1px solid var(--line);border-radius:18px;padding:20px}.metric b{font-size:32px;letter-spacing:-.04em;display:block;color:var(--blue)}.metric span{color:var(--muted);font-size:13px}.tablewrap{overflow-x:auto;background:white;border:1px solid var(--line);border-radius:18px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #e8eef5}th{background:#f8fafc;color:#334155;font-size:12px;text-transform:uppercase;letter-spacing:.05em}tr:last-child td{border-bottom:0}.good{color:var(--green);font-weight:850}.bad{color:var(--red);font-weight:850}
@@ -85,15 +102,29 @@ section{padding:72px 0}.section-alt{background:var(--wash)}.section-head{display
   <div class="container">
     <div class="section-head">
       <div><div class="eyebrow" data-i18n="galEyebrow">Simulation gallery</div><h2 data-i18n="galTitle">Visual showcase across scenes &amp; robots.</h2></div>
-      <p data-i18n="galIntro">Prefer a quick visual overview over long videos? Browse snapshots from every simulation track — click any card to inspect full-screen once screenshots are added.</p>
+      <p data-i18n="galIntro">Prefer a quick visual overview over long videos? Browse 1.5× animated highlights across every scene — click any thumbnail below to switch, or click the main stage to zoom full-screen.</p>
     </div>
     <div class="tabs" id="galleryTabs">
-      <button type="button" class="tabbtn active" data-gcat="all" onclick="filterGallery('all',this)" data-i18n="galAll">All (6)</button>
-      <button type="button" class="tabbtn" data-gcat="ons2" onclick="filterGallery('ons2',this)" data-i18n="galOns2">ONS2 Navigation</button>
-      <button type="button" class="tabbtn" data-gcat="rua" onclick="filterGallery('rua',this)" data-i18n="galRua">Fast-RUA Manipulation</button>
-      <button type="button" class="tabbtn" data-gcat="3dgs" onclick="filterGallery('3dgs',this)" data-i18n="gal3dgs">3DGS Real Scenes</button>
+      <button type="button" class="tabbtn active" data-gcat="all" onclick="filterGallery('all',this)" data-label-en="All" data-label-zh="全部">All (8)</button>
+      <button type="button" class="tabbtn" data-gcat="ons2" onclick="filterGallery('ons2',this)" data-label-en="ONS2 Navigation" data-label-zh="ONS2 导航">ONS2 Navigation</button>
+      <button type="button" class="tabbtn" data-gcat="rua" onclick="filterGallery('rua',this)" data-label-en="Fast-RUA Manipulation" data-label-zh="Fast-RUA 机械臂">Fast-RUA Manipulation</button>
+      <button type="button" class="tabbtn" data-gcat="3dgs" onclick="filterGallery('3dgs',this)" data-label-en="3DGS Real Scenes" data-label-zh="3DGS 实景重建">3DGS Real Scenes</button>
     </div>
-    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="showcase-stage">
+      <div class="stage-toolbar">
+        <span class="stage-badge" id="stageBadge"></span>
+        <span class="stage-title" id="stageTitle"></span>
+        <span class="stage-counter" id="stageCounter"></span>
+        <span class="gif-pill" data-i18n="galGifPill">1.5× GIF</span>
+        <span class="stage-nav">
+          <button type="button" onclick="stepGallery(-1)" aria-label="Previous">←</button>
+          <button type="button" onclick="stepGallery(1)" aria-label="Next">→</button>
+        </span>
+      </div>
+      <div class="showcase-frame" id="stageFrame"><img id="stageImg" alt="Simulation showcase"></div>
+      <div class="stage-desc" id="stageDesc"></div>
+    </div>
+    <div class="filmstrip-wrap" id="filmstrip"></div>
   </div>
 </section>
 
@@ -187,7 +218,7 @@ section{padding:72px 0}.section-alt{background:var(--wash)}.section-head{display
       <div><div class="eyebrow" data-i18n="benchEyebrow">Benchmarks</div><h2 data-i18n="benchTitle">Measured on autonomous episodes.</h2></div>
       <p data-i18n="benchIntro">Measured across both embodied-AI tracks: ONS2 mobile navigation (avoidance, path tracking, solve latency) and Fast-RUA tabletop manipulation (autonomous episode completion).</p>
     </div>
-    <h3 class="bench-sub bench-sub-first" data-i18n="benchTrackATitle">Track A · ONS2 Mobile Navigation (NeuPAN Analytic DUNE + SCS Fast-Path)</h3>
+    <h3 class="bench-sub bench-sub-first" data-i18n="benchTrackATitle">Track A · ONS2 Mobile Navigation</h3>
     <p class="bench-subsub" data-i18n="benchTrackASub">Measured on the ONS2 navigation stack (analytic DUNE obstacle encoding + SCS warm-start MPC, receding=10) across corridor, cluttered office, dynamic pedestrian, and outdoor multi-obstacle benchmarks, plus Jetson Orin NX edge timing.</p>
     <div class="metric-grid">
       <div class="metric"><b>100%</b><span data-i18n="ametric1">static &amp; corridor avoidance · 0% collision</span></div>
@@ -205,7 +236,7 @@ section{padding:72px 0}.section-alt{background:var(--wash)}.section-head{display
         <tr><td data-i18n="arow5name">Dynamic Pedestrian Crossing (20 runs)</td><td class="good">90% (18/20)</td><td>—</td><td data-i18n="arow5clear">0.256 m median clearance</td><td>5.5 ms (x86) / 33.0 ms (NX)</td><td data-i18n="arow5note">receding=10 · global A* cache 13–27.5 ms · map 9.98 Hz</td></tr>
       </tbody>
     </table></div>
-    <h3 class="bench-sub" data-i18n="benchTrackBTitle">Track B · Fast-RUA Tabletop Manipulation (Isaac Sim 6.2)</h3>
+    <h3 class="bench-sub" data-i18n="benchTrackBTitle">Track B · Fast-RUA Tabletop Manipulation</h3>
     <p class="bench-sub-desc" data-i18n="benchTrackBSub">Local Isaac Sim 6.2 snapshot generated 2026-12-19 from 61 total runs, including 57 completed autonomous runs.</p>
     <div class="metric-grid">
       <div class="metric"><b>84.85%</b><span data-i18n="metric1">real_table success · 28/33</span></div>
@@ -318,23 +349,23 @@ python3 -m r2s2r.rua.runner --task real_table --instruction "Put the red cube in
 const I18N = {
 en:{
 navOverview:'Overview',navVideo:'Video Demo',navArchitecture:'Architecture',navBenchmarks:'Benchmarks',navQuickstart:'Quick Start',navDocs:'Docs',ctaGithub:'GitHub Repository',
-navGallery:'Gallery',galEyebrow:'Simulation gallery',galTitle:'Visual showcase across scenes & robots.',galIntro:'Prefer a quick visual overview over long videos? Browse snapshots from every simulation track — click any card to inspect full-screen once screenshots are added.',galAll:'All (6)',galOns2:'ONS2 Navigation',galRua:'Fast-RUA Manipulation',gal3dgs:'3DGS Real Scenes',galPlaceholder:'Screenshot slot · Coming soon',reqBanner:'System requirements: Ubuntu 22.04 / 24.04 (x86_64) · NVIDIA RTX GPU (≥ 12 GB VRAM) · Driver ≥ 570.169 · ≥ 65 GB free disk',aud1Title:'For End Users · 1-Click Browser Installer (Recommended)',aud1Sub:'Just want to run simulations without editing code? Paste one command — your browser opens a guided Setup Wizard with automatic hardware checks, China/Global mirror switching, progress bars, and a Desktop shortcut.',audStep1:'Run 1 command',audStep2:'Follow Setup Wizard (:8768)',audStep3:'Launch Web Console (:8766) or Desktop Icon',aud2Title:'For Developers · Source Install from GitHub',aud2Sub:'Need to modify algorithms, robots, scenes, or WebUI code? Clone the repository from GitHub for full editable source access and CLI tooling.',aud2Repo:'GitHub Repository',aud2Contrib:'Contributing Guide',qtabWizard:'Browser Setup Wizard',qwizBody:'One command installs everything through a guided browser wizard on port 8768 — hardware preflight, mirror selection, progress tracking, and desktop shortcut creation.',
+navGallery:'Gallery',galEyebrow:'Simulation gallery',galTitle:'Visual showcase across scenes & robots.',galIntro:'Prefer a quick visual overview over long videos? Browse 1.5× animated highlights across every scene — click any thumbnail below to switch, or click the main stage to zoom full-screen.',galAll:'All (6)',galOns2:'ONS2 Navigation',galRua:'Fast-RUA Manipulation',gal3dgs:'3DGS Real Scenes',galPlaceholder:'Screenshot slot · Coming soon',galGifPill:'1.5× GIF',reqBanner:'System requirements: Ubuntu 22.04 / 24.04 (x86_64) · NVIDIA RTX GPU (≥ 12 GB VRAM) · Driver ≥ 570.169 · ≥ 65 GB free disk',aud1Title:'For End Users · 1-Click Browser Installer (Recommended)',aud1Sub:'Just want to run simulations without editing code? Paste one command — your browser opens a guided Setup Wizard with automatic hardware checks, China/Global mirror switching, progress bars, and a Desktop shortcut.',audStep1:'Run 1 command',audStep2:'Follow Setup Wizard (:8768)',audStep3:'Launch Web Console (:8766) or Desktop Icon',aud2Title:'For Developers · Source Install from GitHub',aud2Sub:'Need to modify algorithms, robots, scenes, or WebUI code? Clone the repository from GitHub for full editable source access and CLI tooling.',aud2Repo:'GitHub Repository',aud2Contrib:'Contributing Guide',qtabWizard:'Browser Setup Wizard',qwizBody:'One command installs everything through a guided browser wizard on port 8768 — hardware preflight, mirror selection, progress tracking, and desktop shortcut creation.',
 heroBadge:'v0.2.1 · Real2Sim Embodied AI',heroTitle:'Photorealistic simulation for <span>navigation and manipulation</span>.',heroLead:'MT-Real2Sim unifies ONS2 mobile navigation in scanned 1:1 environments with Fast-RUA tabletop manipulation, dual Odin1 RGB-D perception, persistent Python tool use, and operator-grade episode recording — all inside Isaac Sim 6.2.',ctaVideo:'Watch demo',ctaStart:'Run locally',ctaReadme:'Read README',followNotice:'We will continuously release more fun and exciting open-source embodied AI and navigation projects — stay tuned and follow us!',followNoticeFooter:'More open-source embodied AI and navigation projects are coming — follow us!',
 videoEyebrow:'Video demos',videoTitle:'Demo videos for both embodied-AI tracks.',videoIntro:'Edited highlight reels for ONS2 mobile navigation and Fast-RUA tabletop manipulation are coming soon.',onsPlaceholderTitle:'ONS2 Navigation Demo Video',onsPlaceholderBody:'Coming soon — edited highlight reel.',onsPlaceholderCta:'Try navigation sim',ruaPlaceholderTitle:'RUA Demo Video',ruaPlaceholderBody:'Coming soon — edited highlight reel.',ruaPlaceholderCta:'Try RUA manipulation',
 tracksEyebrow:'Dual-track capabilities',tracksTitle:'One Real2Sim core, two embodied-AI tracks.',trackAEyebrow:'Track A',trackATitle:'ONS2 Mobile Navigation',trackABody:'Photorealistic scanned environments, metric physics, multi-robot switching, and unchanged ROS 2 interfaces for autonomous navigation validation.',trackA1:'Unitree Go2, RoboMaster, kinematic car, and Spot on shared topic/TF contracts',trackA2:'NuRec 3DGS visuals with invisible mesh collision and LiDAR geometry',trackA3:'Q9000 + MindCloudX AI scan-to-sim batch conversion',trackA4:'Waypoint missions, teleop, bag/video recording, and Foxglove inspection',trackBEyebrow:'Track B',trackBTitle:'Fast-RUA Tabletop Manipulation',trackBBody:'Natural-language Franka manipulation with dual Odin1 perception, the original persistent Python Harness, and an operator-grade Web Console.',trackB1:'Fast-RUA-4B-SFT zero-shot execution, compatible with 27B-RL endpoints',trackB2:'External plus wrist Odin1 RGB-D with selectable Odin1 depth modes',trackB3:'Persistent Python tool calls, dual-camera inspection, measurement, grasping, and verification',trackB4:'OdinRecorder artifacts, benchmark exports, and turn-level reasoning traces',
 archEyebrow:'Architecture gallery',archTitle:'Inspect the full pipeline, zoomed in.',archIntro:'Switch between system, inference, training, and navigation diagrams. Click any diagram to open the lightbox; press ESC or click the backdrop to close.',tabRuaArch:'RUA System Architecture',tabInference:'Original Inference Loop',tabTraining:'Training Pipeline',tabOns2:'ONS2 Navigation',
 benchEyebrow:'Benchmarks',benchTitle:'Measured on autonomous episodes.',benchIntro:'Measured across both embodied-AI tracks: ONS2 mobile navigation (avoidance, path tracking, solve latency) and Fast-RUA tabletop manipulation (autonomous episode completion).',metric1:'real_table success · 28/33',metric2:'color_sort · 2/2',metric3:'multi-step box + stacking · 3/3',metric4:'completed autonomous runs',thScenario:'Scenario',thMode:'Mode',thCompleted:'Completed',thSuccess:'Success',thRate:'Rate',thNote:'Note',row1:'Scanned tabletop benchmark',rowMulti:'Multi-step box + stacking',row3:'Compound instruction following',row4:'Sequential color sorting',row5:'Basic pick-and-place regression',
-benchTrackATitle:'Track A · ONS2 Mobile Navigation (NeuPAN Analytic DUNE + SCS Fast-Path)',benchTrackASub:'Measured on the ONS2 navigation stack (analytic DUNE obstacle encoding + SCS warm-start MPC, receding=10) across corridor, cluttered office, dynamic pedestrian, and outdoor multi-obstacle benchmarks, plus Jetson Orin NX edge timing.',ametric1:'static & corridor avoidance · 0% collision',ametric2:'dynamic pedestrian crossing · 18/20 runs',ametric3:'local MPC solve (x86) · 33.0 ms Orin NX (-94%)',ametric4:'mean lateral path tracking error',thAvoid:'Avoidance Success',thCollision:'Collision',thPathErr:'Path Tracking Error',thLatency:'Compute Latency',arow1name:'Narrow Corridor (1.1 m – 1.3 m)',arow1note:'corridor110 / corridor130 / narrow09_entry · 0 escapes',arow2name:'Open Office + Pedestrians',arow2note:'office_open_pedestrian · continuous replanning',arow3name:'Outdoor Multi-Obstacle Patrol',arow3note:'outdoor_open_multi · long-range waypoint tracking',arow4name:'Blocked Narrow Passage',arow4note:'narrow_blocked · single-shot corridor escape + A* replan',arow5name:'Dynamic Pedestrian Crossing (20 runs)',arow5clear:'0.256 m median clearance',arow5note:'receding=10 · global A* cache 13–27.5 ms · map 9.98 Hz',benchTrackBTitle:'Track B · Fast-RUA Tabletop Manipulation (Isaac Sim 6.2)',benchTrackBSub:'Local Isaac Sim 6.2 snapshot generated 2026-12-19 from 61 total runs, including 57 completed autonomous runs.',quickEyebrow:'Quick start',quickTitle:'From checkout to autonomous manipulation in one console.',quickIntro:'Start one local Web Console to switch freely between ONS2 Navigation and Fast-RUA Arm in your browser; CLI tabs below are optional equivalents of the exact commands the Web Console invokes under the hood.',qtabWeb:'Web Console (Recommended)',qtabSetup:'1-Click Setup & Q9000',qtabRua:'RUA CLI (Optional)',qtabOns2:'ONS2 CLI (Optional)',qwebBody:'Open http://127.0.0.1:8766 and switch between ONS2 Navigation and Fast-RUA Arm (#rua) tabs in the same top bar.',qsetupBody:'Build the Isaac Sim 6.2 image, initialize assets, and convert Q9000 3dgs/mesh/pcd exports in one command.',qruaBody:'Same services launched by the Web Console Start RUA button — useful for headless SSH or restarting one microservice independently.',qons2Body:'Same Docker Compose command triggered by the Web Console Navigation tab — useful for headless or scripted launches.',docsEyebrow:'Documentation',docsTitle:'Deep-dive guides',doc1Title:'Documentation Hub',doc1Body:'Unified reading map for Web Console, Q9000 scanning, ONS2 navigation, and Fast-RUA manipulation.',doc2Title:'Web Console Visual Guide',doc2Body:'Annotated panel-by-panel reference for the ONS2 navigation and Fast-RUA manipulation workspaces.',doc3Title:'Q9000 Scanning & 1-Click Scene Conversion',doc3Body:'Scan export, folder layouts, Web Console batch conversion, CLI conversion, and verification.',doc4Title:'ONS2 Navigation Simulation Guide',doc4Body:'Web Console navigation workflow, spawn point configuration, sim-to-real comparison, and optional CLI configuration.',doc5Title:'RUA Architecture & Code Map',doc5Body:'Implementation-level walkthrough of Real2Sim services, dual Odin1 sensing, persistent Harness execution, recording, and Web Console operation.',doc6Title:'RUA Data Interfaces & Port Contracts',doc6Body:'REST endpoints, JSON schemas, Harness API, coordinate rules, and recorded artifact formats.',doc7Title:'RUA Deployment, Quick Start & Troubleshooting',doc7Body:'Model paths, one-click workflow, CLI startup, scenarios, benchmarks, and operational fixes.',doc8Title:'Contributing Guide',doc8Body:'How to report issues, submit pull requests, add robots, scenes, and languages, and the licensing rules for contributors.',footerTag:'Photorealistic Real2Sim for embodied navigation and manipulation.',license:'Apache-2.0 code · CC BY-NC-SA 4.0 data/assets note',copy:'Copy',copied:'Copied'
+benchTrackATitle:'Track A · ONS2 Mobile Navigation',benchTrackASub:'Measured on the ONS2 navigation stack (analytic DUNE obstacle encoding + SCS warm-start MPC, receding=10) across corridor, cluttered office, dynamic pedestrian, and outdoor multi-obstacle benchmarks, plus Jetson Orin NX edge timing.',ametric1:'static & corridor avoidance · 0% collision',ametric2:'dynamic pedestrian crossing · 18/20 runs',ametric3:'local MPC solve (x86) · 33.0 ms Orin NX (-94%)',ametric4:'mean lateral path tracking error',thAvoid:'Avoidance Success',thCollision:'Collision',thPathErr:'Path Tracking Error',thLatency:'Compute Latency',arow1name:'Narrow Corridor (1.1 m – 1.3 m)',arow1note:'corridor110 / corridor130 / narrow09_entry · 0 escapes',arow2name:'Open Office + Pedestrians',arow2note:'office_open_pedestrian · continuous replanning',arow3name:'Outdoor Multi-Obstacle Patrol',arow3note:'outdoor_open_multi · long-range waypoint tracking',arow4name:'Blocked Narrow Passage',arow4note:'narrow_blocked · single-shot corridor escape + A* replan',arow5name:'Dynamic Pedestrian Crossing (20 runs)',arow5clear:'0.256 m median clearance',arow5note:'receding=10 · global A* cache 13–27.5 ms · map 9.98 Hz',benchTrackBTitle:'Track B · Fast-RUA Tabletop Manipulation',benchTrackBSub:'Local Isaac Sim 6.2 snapshot generated 2026-12-19 from 61 total runs, including 57 completed autonomous runs.',quickEyebrow:'Quick start',quickTitle:'From checkout to autonomous manipulation in one console.',quickIntro:'Start one local Web Console to switch freely between ONS2 Navigation and Fast-RUA Arm in your browser; CLI tabs below are optional equivalents of the exact commands the Web Console invokes under the hood.',qtabWeb:'Web Console (Recommended)',qtabSetup:'1-Click Setup & Q9000',qtabRua:'RUA CLI (Optional)',qtabOns2:'ONS2 CLI (Optional)',qwebBody:'Open http://127.0.0.1:8766 and switch between ONS2 Navigation and Fast-RUA Arm (#rua) tabs in the same top bar.',qsetupBody:'Build the Isaac Sim 6.2 image, initialize assets, and convert Q9000 3dgs/mesh/pcd exports in one command.',qruaBody:'Same services launched by the Web Console Start RUA button — useful for headless SSH or restarting one microservice independently.',qons2Body:'Same Docker Compose command triggered by the Web Console Navigation tab — useful for headless or scripted launches.',docsEyebrow:'Documentation',docsTitle:'Deep-dive guides',doc1Title:'Documentation Hub',doc1Body:'Unified reading map for Web Console, Q9000 scanning, ONS2 navigation, and Fast-RUA manipulation.',doc2Title:'Web Console Visual Guide',doc2Body:'Annotated panel-by-panel reference for the ONS2 navigation and Fast-RUA manipulation workspaces.',doc3Title:'Q9000 Scanning & 1-Click Scene Conversion',doc3Body:'Scan export, folder layouts, Web Console batch conversion, CLI conversion, and verification.',doc4Title:'ONS2 Navigation Simulation Guide',doc4Body:'Web Console navigation workflow, spawn point configuration, sim-to-real comparison, and optional CLI configuration.',doc5Title:'RUA Architecture & Code Map',doc5Body:'Implementation-level walkthrough of Real2Sim services, dual Odin1 sensing, persistent Harness execution, recording, and Web Console operation.',doc6Title:'RUA Data Interfaces & Port Contracts',doc6Body:'REST endpoints, JSON schemas, Harness API, coordinate rules, and recorded artifact formats.',doc7Title:'RUA Deployment, Quick Start & Troubleshooting',doc7Body:'Model paths, one-click workflow, CLI startup, scenarios, benchmarks, and operational fixes.',doc8Title:'Contributing Guide',doc8Body:'How to report issues, submit pull requests, add robots, scenes, and languages, and the licensing rules for contributors.',footerTag:'Photorealistic Real2Sim for embodied navigation and manipulation.',license:'Apache-2.0 code · CC BY-NC-SA 4.0 data/assets note',copy:'Copy',copied:'Copied'
 },
 zh:{
 navOverview:'概览',navVideo:'视频演示',navArchitecture:'系统架构',navBenchmarks:'基准结果',navQuickstart:'快速开始',navDocs:'文档',ctaGithub:'GitHub 代码仓库',
-navGallery:'仿真图集',galEyebrow:'仿真作品集',galTitle:'多场景与多机器人仿真效果一览。',galIntro:'不想看长视频？这里集中展示每条路线的仿真高清截图与实景重建效果，点击任意卡片即可全屏查看大图。',galAll:'全部 (6)',galOns2:'ONS2 导航',galRua:'Fast-RUA 机械臂',gal3dgs:'3DGS 实景重建',galPlaceholder:'作品图位 · 即将放入实拍截图',reqBanner:'推荐运行环境：Ubuntu 22.04 / 24.04（x86_64）· NVIDIA RTX 显卡（≥ 12 GB 显存）· 驱动 ≥ 570.169 · 剩余磁盘 ≥ 65 GB',aud1Title:'普通用户 · 一键图形化安装（推荐）',aud1Sub:'只想直接体验仿真、不需要改代码？粘贴 1 行命令即可自动弹出浏览器安装向导，完成硬件体检、国内/国际加速源切换、进度条安装并生成桌面快捷图标。',audStep1:'粘贴运行 1 行命令',audStep2:'浏览器向导点选安装（:8768）',audStep3:'一键打开控制台（:8766）或双击桌面图标',aud2Title:'开发者 · GitHub 源码安装与二次开发',aud2Sub:'需要二次开发算法、接入新机器人/场景或修改前端代码？直接从 GitHub 克隆完整源码，使用脚本与命令行自由调试。',aud2Repo:'GitHub 代码仓库',aud2Contrib:'贡献指南',qtabWizard:'浏览器安装向导',qwizBody:'一行命令即可通过端口 8768 的浏览器向导完成全部安装——硬件预检、加速源选择、进度跟踪与桌面快捷方式创建。',
+navGallery:'仿真图集',galEyebrow:'仿真作品集',galTitle:'多场景与多机器人仿真效果一览。',galIntro:'不想看长视频？这里集中展示每条路线的 1.5 倍速实景仿真动图——点击下方缩略图条快速切换场景，点击主画面可全屏放大。',galAll:'全部 (6)',galOns2:'ONS2 导航',galRua:'Fast-RUA 机械臂',gal3dgs:'3DGS 实景重建',galPlaceholder:'作品图位 · 即将放入实拍截图',galGifPill:'1.5× GIF',reqBanner:'推荐运行环境：Ubuntu 22.04 / 24.04（x86_64）· NVIDIA RTX 显卡（≥ 12 GB 显存）· 驱动 ≥ 570.169 · 剩余磁盘 ≥ 65 GB',aud1Title:'普通用户 · 一键图形化安装（推荐）',aud1Sub:'只想直接体验仿真、不需要改代码？粘贴 1 行命令即可自动弹出浏览器安装向导，完成硬件体检、国内/国际加速源切换、进度条安装并生成桌面快捷图标。',audStep1:'粘贴运行 1 行命令',audStep2:'浏览器向导点选安装（:8768）',audStep3:'一键打开控制台（:8766）或双击桌面图标',aud2Title:'开发者 · GitHub 源码安装与二次开发',aud2Sub:'需要二次开发算法、接入新机器人/场景或修改前端代码？直接从 GitHub 克隆完整源码，使用脚本与命令行自由调试。',aud2Repo:'GitHub 代码仓库',aud2Contrib:'贡献指南',qtabWizard:'浏览器安装向导',qwizBody:'一行命令即可通过端口 8768 的浏览器向导完成全部安装——硬件预检、加速源选择、进度跟踪与桌面快捷方式创建。',
 heroBadge:'v0.2.1 · Real2Sim 具身智能',heroTitle:'面向<span>导航与操作</span>的照片级仿真。',heroLead:'MT-Real2Sim 在 Isaac Sim 6.2 中统一了 1:1 扫描场景里的 ONS2 移动导航、Fast-RUA 桌面操作、双 Odin1 RGB-D 感知、持久 Python 工具调用与操作员级 episode 记录。',ctaVideo:'观看演示',ctaStart:'本地运行',ctaReadme:'阅读 README',followNotice:'我们后续会不断更新更多有趣好玩的具身智能与导航开源项目，欢迎随时关注！',followNoticeFooter:'更多有趣好玩的具身智能与导航开源项目持续更新，欢迎关注！',
 videoEyebrow:'视频演示',videoTitle:'双具身智能路线演示视频。',videoIntro:'ONS2 移动导航与 Fast-RUA 桌面操作演示视频即将上线。',onsPlaceholderTitle:'ONS2 导航演示视频',onsPlaceholderBody:'即将上线——演示视频制作中。',onsPlaceholderCta:'体验导航仿真',ruaPlaceholderTitle:'RUA 机械臂演示视频',ruaPlaceholderBody:'即将上线——演示视频制作中。',ruaPlaceholderCta:'体验 RUA 操作',
 tracksEyebrow:'双路线能力',tracksTitle:'同一 Real2Sim 核心，两条具身智能路线。',trackAEyebrow:'路线 A',trackATitle:'ONS2 移动导航',trackABody:'照片级扫描环境、度量物理、多机器人切换，以及面向自主导航验证的不变 ROS 2 接口。',trackA1:'Unitree Go2、RoboMaster、kinematic car 与 Spot 共享话题/TF 契约',trackA2:'NuRec 3DGS 画面搭配不可见 mesh 碰撞与 LiDAR 几何',trackA3:'Q9000 + MindCloudX AI 扫描到仿真批量转换',trackA4:'航点任务、遥控、Bag/视频录制与 Foxglove 检查',trackBEyebrow:'路线 B',trackBTitle:'Fast-RUA 桌面操作',trackBBody:'自然语言 Franka 操作，结合双 Odin1 感知、原始持久 Python Harness 与操作员级 Web 控制台。',trackB1:'Fast-RUA-4B-SFT 零样本执行，兼容 27B-RL 端点',trackB2:'外部 + 腕部 Odin1 RGB-D，支持可选 Odin1 深度模式',trackB3:'持久 Python 工具调用、双相机检查、测量、抓取与结果验证',trackB4:'OdinRecorder 工件、基准导出与逐轮推理轨迹',
 archEyebrow:'架构图库',archTitle:'放大检查完整管线。',archIntro:'在系统、推理、训练与导航架构图之间切换。点击任意图打开灯箱；按 ESC 或点击背景关闭。',tabRuaArch:'RUA 系统架构',tabInference:'原始推理闭环',tabTraining:'训练流程',tabOns2:'ONS2 导航',
 benchEyebrow:'基准结果',benchTitle:'基于自主 episode 的测量。',benchIntro:'覆盖双具身智能路线的实测基准：ONS2 移动导航（避障、路径跟踪与计算延迟）与 Fast-RUA 桌面操作（自主任务完成率）。',metric1:'real_table 成功率 · 28/33',metric2:'color_sort · 2/2',metric3:'多步容器 + 堆叠 · 3/3',metric4:'完成自主运行数',thScenario:'场景',thMode:'模式',thCompleted:'完成',thSuccess:'成功',thRate:'成功率',thNote:'说明',row1:'扫描实景桌面基准',rowMulti:'多步容器 + 堆叠',row3:'复合指令跟随',row4:'顺序颜色分拣',row5:'基础抓取放置回归',
-benchTrackATitle:'路线 A · ONS2 移动导航（NeuPAN 解析 DUNE + SCS 快速通路）',benchTrackASub:'基于 ONS2 导航栈（解析 DUNE 障碍编码 + SCS 热启动 MPC，预测时域 receding=10）在窄走廊、办公室行人、动态穿行与室外多障基准及 Jetson Orin NX 边缘端实测。',ametric1:'静态与窄走廊避障成功率 · 0 碰撞',ametric2:'动态行人穿行避障成功率 · 18/20',ametric3:'局部规划计算延迟（x86）· Orin NX 33.0 ms（-94%）',ametric4:'平均横向路径跟踪误差',thAvoid:'避障成功率',thCollision:'碰撞率',thPathErr:'路径跟踪误差',thLatency:'计算延迟',arow1name:'窄走廊通行（1.1 m – 1.3 m）',arow1note:'corridor110 / corridor130 / narrow09_entry · 零卡死逃逸',arow2name:'开放办公区 + 行人避障',arow2note:'office_open_pedestrian · 动态连续绕障',arow3name:'室外多障碍巡检',arow3note:'outdoor_open_multi · 长距离多航点跟踪',arow4name:'窄道封堵脱困绕行',arow4note:'narrow_blocked · 一次走廊门控逃逸 + A* 重规划',arow5name:'动态行人穿行压测（20 次）',arow5clear:'中位净空 0.256 m',arow5note:'receding=10 · 全局 A* 缓存 13–27.5 ms · 地图 9.98 Hz',benchTrackBTitle:'路线 B · Fast-RUA 桌面操作（Isaac Sim 6.2）',benchTrackBSub:'本地 Isaac Sim 6.2 快照，2026-12-19 生成；共 61 次运行，其中 57 次完成自主运行。',quickEyebrow:'快速开始',quickTitle:'从代码检出到自主操作，只需一个控制台。',quickIntro:'启动一个本地 Web 控制台，即可在同一个网页中自由切换 ONS2 导航与 Fast-RUA 机械臂；下方的 CLI 标签页只是 Web 控制台底层调用的等价命令行入口（适合无界面 SSH 或脚本化调试，新用户直接用网页即可）。',qtabWeb:'Web 控制台（推荐）',qtabSetup:'一键安装与扫图转换',qtabRua:'RUA 命令行（可选）',qtabOns2:'ONS2 命令行（可选）',qwebBody:'打开 http://127.0.0.1:8766，并在同一顶部栏中切换 ONS2 导航与 Fast-RUA 机械臂（#rua）标签页。',qsetupBody:'构建 Isaac Sim 6.2 镜像、初始化资产，并用一条命令转换 Q9000 3dgs/mesh/pcd 导出。',qruaBody:'这些服务与 Web 控制台“启动 RUA”按钮启动的服务相同——适合无界面 SSH 或单独重启某个微服务。',qons2Body:'与 Web 控制台导航标签页触发的 Docker Compose 命令相同——适合无界面或脚本化启动。',docsEyebrow:'文档',docsTitle:'深入指南',doc1Title:'文档导航中心',doc1Body:'Web 控制台、Q9000 扫图、ONS2 导航与 Fast-RUA 操作的统一阅读导航。',doc2Title:'Web 控制台可视化指南',doc2Body:'ONS2 导航与 Fast-RUA 操作工作区的逐面板标注参考。',doc3Title:'Q9000 扫图与一键场景转换',doc3Body:'扫描导出、目录布局、Web 控制台批量转换、命令行转换与验证。',doc4Title:'ONS2 仿真导航使用指南',doc4Body:'Web 控制台导航流程、出生点配置、仿真与真机对比及可选命令行配置。',doc5Title:'RUA 架构与代码地图',doc5Body:'实现级讲解 Real2Sim 服务、双 Odin1 感知、持久 Harness 执行、录制与 Web 控制台操作。',doc6Title:'RUA 数据接口与端口契约',doc6Body:'REST 端点、JSON schema、Harness API、坐标规则与录制工件格式。',doc7Title:'RUA 部署、快速上手与排障',doc7Body:'模型路径、一键流程、CLI 启动、任务场景、基准与运维修复。',doc8Title:'参与开源贡献指南',doc8Body:'如何反馈问题、提交 Pull Request、新增机器人、场景与语言，以及贡献者必须遵守的授权规则。',footerTag:'面向具身导航与操作的照片级 Real2Sim。',license:'代码 Apache-2.0 · 数据/资产遵循 CC BY-NC-SA 4.0 说明',copy:'复制',copied:'已复制'
+benchTrackATitle:'路线 A · ONS2 移动导航',benchTrackASub:'基于 ONS2 导航栈（解析 DUNE 障碍编码 + SCS 热启动 MPC，预测时域 receding=10）在窄走廊、办公室行人、动态穿行与室外多障基准及 Jetson Orin NX 边缘端实测。',ametric1:'静态与窄走廊避障成功率 · 0 碰撞',ametric2:'动态行人穿行避障成功率 · 18/20',ametric3:'局部规划计算延迟（x86）· Orin NX 33.0 ms（-94%）',ametric4:'平均横向路径跟踪误差',thAvoid:'避障成功率',thCollision:'碰撞率',thPathErr:'路径跟踪误差',thLatency:'计算延迟',arow1name:'窄走廊通行（1.1 m – 1.3 m）',arow1note:'corridor110 / corridor130 / narrow09_entry · 零卡死逃逸',arow2name:'开放办公区 + 行人避障',arow2note:'office_open_pedestrian · 动态连续绕障',arow3name:'室外多障碍巡检',arow3note:'outdoor_open_multi · 长距离多航点跟踪',arow4name:'窄道封堵脱困绕行',arow4note:'narrow_blocked · 一次走廊门控逃逸 + A* 重规划',arow5name:'动态行人穿行压测（20 次）',arow5clear:'中位净空 0.256 m',arow5note:'receding=10 · 全局 A* 缓存 13–27.5 ms · 地图 9.98 Hz',benchTrackBTitle:'路线 B · Fast-RUA 桌面操作',benchTrackBSub:'本地 Isaac Sim 6.2 快照，2026-12-19 生成；共 61 次运行，其中 57 次完成自主运行。',quickEyebrow:'快速开始',quickTitle:'从代码检出到自主操作，只需一个控制台。',quickIntro:'启动一个本地 Web 控制台，即可在同一个网页中自由切换 ONS2 导航与 Fast-RUA 机械臂；下方的 CLI 标签页只是 Web 控制台底层调用的等价命令行入口（适合无界面 SSH 或脚本化调试，新用户直接用网页即可）。',qtabWeb:'Web 控制台（推荐）',qtabSetup:'一键安装与扫图转换',qtabRua:'RUA 命令行（可选）',qtabOns2:'ONS2 命令行（可选）',qwebBody:'打开 http://127.0.0.1:8766，并在同一顶部栏中切换 ONS2 导航与 Fast-RUA 机械臂（#rua）标签页。',qsetupBody:'构建 Isaac Sim 6.2 镜像、初始化资产，并用一条命令转换 Q9000 3dgs/mesh/pcd 导出。',qruaBody:'这些服务与 Web 控制台“启动 RUA”按钮启动的服务相同——适合无界面 SSH 或单独重启某个微服务。',qons2Body:'与 Web 控制台导航标签页触发的 Docker Compose 命令相同——适合无界面或脚本化启动。',docsEyebrow:'文档',docsTitle:'深入指南',doc1Title:'文档导航中心',doc1Body:'Web 控制台、Q9000 扫图、ONS2 导航与 Fast-RUA 操作的统一阅读导航。',doc2Title:'Web 控制台可视化指南',doc2Body:'ONS2 导航与 Fast-RUA 操作工作区的逐面板标注参考。',doc3Title:'Q9000 扫图与一键场景转换',doc3Body:'扫描导出、目录布局、Web 控制台批量转换、命令行转换与验证。',doc4Title:'ONS2 仿真导航使用指南',doc4Body:'Web 控制台导航流程、出生点配置、仿真与真机对比及可选命令行配置。',doc5Title:'RUA 架构与代码地图',doc5Body:'实现级讲解 Real2Sim 服务、双 Odin1 感知、持久 Harness 执行、录制与 Web 控制台操作。',doc6Title:'RUA 数据接口与端口契约',doc6Body:'REST 端点、JSON schema、Harness API、坐标规则与录制工件格式。',doc7Title:'RUA 部署、快速上手与排障',doc7Body:'模型路径、一键流程、CLI 启动、任务场景、基准与运维修复。',doc8Title:'参与开源贡献指南',doc8Body:'如何反馈问题、提交 Pull Request、新增机器人、场景与语言，以及贡献者必须遵守的授权规则。',footerTag:'面向具身导航与操作的照片级 Real2Sim。',license:'代码 Apache-2.0 · 数据/资产遵循 CC BY-NC-SA 4.0 说明',copy:'复制',copied:'已复制'
 }};
 
 const DIAGRAMS = {
@@ -395,35 +426,86 @@ function showQuick(key,btn){
   document.querySelectorAll('.quick-panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('quick-'+key).classList.add('active');
 }
-// ===== Simulation gallery =====
+// ===== Simulation gallery: cinema stage + filmstrip =====
 const GALLERY_ITEMS=[
-{id:'g01',num:'01',cat:'ons2',badge:{en:'ONS2 · RM Arena',zh:'ONS2 · RM 赛场'},img:null,title:{en:'RM Arena Autonomous Patrol',zh:'RM 赛场自主巡检导航'},desc:{en:'Unitree Go2 navigating the 1:1 3DGS RoboMaster arena with NeuPAN obstacle avoidance.',zh:'Unitree Go2 在 1:1 3DGS RoboMaster 赛场中执行 NeuPAN 自主避障与多航点巡检。'}},
-{id:'g02',num:'02',cat:'ons2',badge:{en:'ONS2 · Multi-Robot',zh:'ONS2 · 多机器人'},img:null,title:{en:'RoboMaster Diff-Drive & Foxglove',zh:'RoboMaster 差速车与 Foxglove 观测'},desc:{en:'PB2025 Sentry chassis with live colored 3D point clouds, depth, and /scan overlay.',zh:'PB2025 哨兵底盘仿真与 Foxglove 实时彩色 3D 点云、深度及激光叠层。'}},
-{id:'g03',num:'03',cat:'3dgs',badge:{en:'Q9000 · 3DGS',zh:'Q9000 · 3DGS'},img:null,title:{en:'Q9000 + MindCloudX Real2Sim Scene',zh:'Q9000 + MindCloudX 实景重建'},desc:{en:'Photorealistic NuRec 3DGS rendering paired with invisible metric collision meshes.',zh:'NuRec 3DGS 照片级视觉渲染与不可见度量物理碰撞网格一键融合。'}},
-{id:'g04',num:'04',cat:'rua',badge:{en:'Fast-RUA · Tabletop',zh:'Fast-RUA · 桌面操作'},img:null,title:{en:'Scanned Tabletop Manipulation',zh:'实景扫描桌面自主操作'},desc:{en:'Franka Panda executing natural-language grasping tasks in the scanned real_table scene.',zh:'Franka 机械臂在实景扫描桌面 real_table 中执行自然语言指令抓取与放置。'}},
-{id:'g05',num:'05',cat:'rua',badge:{en:'Fast-RUA · Dual Odin1',zh:'Fast-RUA · 双 Odin1'},img:null,title:{en:'Dual Odin1 RGB-D + SAM3 Perception',zh:'双 Odin1 感知与 SAM3 分割'},desc:{en:'External + wrist Odin1 RGB-D views synchronized with SAM3 segmentation and 3D measurement.',zh:'外部 + 腕部双 Odin1 RGB-D 视角同步结合 SAM3 实例分割与 3D 空间测距。'}},
-{id:'g06',num:'06',cat:'3dgs',badge:{en:'Web Console',zh:'Web 控制台'},img:null,title:{en:'Unified Browser Web Console',zh:'统一浏览器 Web 控制台'},desc:{en:'Live viewport streaming, interactive map waypoints, and episode benchmark recording.',zh:'实时多路画面监控、地图交互航点下发与 episode 基准一键录制。'}}
+{id:'g01',num:'01',cat:'ons2',badge:{en:'ONS2 · RM Arena',zh:'ONS2 · RM 赛场'},gif:'assets/gallery/01_rm_sentry.gif',poster:'assets/gallery/01_rm_sentry.jpg',
+ title:{en:'RoboMaster Sentry in RM Arena',zh:'RM 赛场 RoboMaster 哨兵巡航'},
+ desc:{en:'PB2025 differential-drive robot patrolling the 1:1 NuRec 3DGS RoboMaster arena.',zh:'PB2025 差速哨兵底盘在 1:1 NuRec 3DGS RoboMaster 赛场中自主巡航。'}},
+{id:'g02',num:'02',cat:'rua',badge:{en:'Fast-RUA · Tabletop',zh:'Fast-RUA · 桌面操作'},gif:'assets/gallery/02_rua_tabletop.gif',poster:'assets/gallery/02_rua_tabletop.jpg',
+ title:{en:'Franka Scanned Tabletop Grasp & Place',zh:'Franka 实景桌面自主抓取放置'},
+ desc:{en:'Fast-RUA dual-Odin1 autonomous grasping and placement on the scanned real_table scene.',zh:'Fast-RUA 双 Odin1 感知闭环在扫描实景桌面中完成自然语言抓取与装箱。'}},
+{id:'g03',num:'03',cat:'ons2',badge:{en:'ONS2 · Terrain',zh:'ONS2 · 地形'},gif:'assets/gallery/03_go2_terrain.gif',poster:'assets/gallery/03_go2_terrain.jpg',
+ title:{en:'Unitree Go2 Stair & Obstacle Course',zh:'Unitree Go2 越障与阶梯地形测试'},
+ desc:{en:'RL locomotion policy climbing stairs and ramps inside Isaac Sim 6.2 with metric physics.',zh:'四足步态策略在 Isaac Sim 6.2 度量物理环境中连续翻越阶梯与坡道。'}},
+{id:'g04',num:'04',cat:'3dgs',badge:{en:'3DGS · Outdoor Plaza',zh:'3DGS · 室外广场'},gif:'assets/gallery/04_go2_plaza.gif',poster:'assets/gallery/04_go2_plaza.jpg',
+ title:{en:'Outdoor Plaza 3DGS Patrol',zh:'室外广场 3DGS 实景巡检'},
+ desc:{en:'Unitree Go2 navigating an outdoor scanned plaza with photorealistic 3DGS lighting and shadows.',zh:'Unitree Go2 在照片级 3DGS 扫描室外广场中自主避障巡检。'}},
+{id:'g05',num:'05',cat:'3dgs',badge:{en:'3DGS · Café Courtyard',zh:'3DGS · 咖啡庭院'},gif:'assets/gallery/05_go2_cafe.gif',poster:'assets/gallery/05_go2_cafe.jpg',
+ title:{en:'Café Courtyard Cluttered Navigation',zh:'咖啡庭院多障穿行'},
+ desc:{en:'Smooth path tracking and obstacle avoidance around outdoor café tables and chairs.',zh:'在室外咖啡桌椅密集环境中平稳绕障并沿目标路径前行。'}},
+{id:'g06',num:'06',cat:'3dgs',badge:{en:'3DGS · Wooden Pavilion',zh:'3DGS · 木质凉亭'},gif:'assets/gallery/06_go2_pavilion.gif',poster:'assets/gallery/06_go2_pavilion.jpg',
+ title:{en:'Wooden Pavilion Deck Transition',zh:'木质平台与庭院过渡地形'},
+ desc:{en:'Quadruped stepping from stone plaza onto a reflective scanned timber pavilion deck.',zh:'四足机器人从石砖广场平稳跨入高反光木质凉亭平台并绕行。'}},
+{id:'g07',num:'07',cat:'3dgs',badge:{en:'3DGS · Street Promenade',zh:'3DGS · 商业街区'},gif:'assets/gallery/07_go2_promenade.gif',poster:'assets/gallery/07_go2_promenade.jpg',
+ title:{en:'Commercial Promenade Long-Range Patrol',zh:'商业街区长距离巡航'},
+ desc:{en:'Multi-waypoint navigation weaving past planters along a sunlit 3DGS pedestrian street.',zh:'沿 3DGS 重建商业步行街连续绕过花坛并执行长距离多航点巡航。'}},
+{id:'g08',num:'08',cat:'3dgs',badge:{en:'3DGS · Rooftop Terrace',zh:'3DGS · 空中露台'},gif:'assets/gallery/08_go2_rooftop.gif',poster:'assets/gallery/08_go2_rooftop.jpg',
+ title:{en:'Rooftop Sky-Garden Terrace',zh:'空中露台大场景实景仿真'},
+ desc:{en:'Large-scale architectural rooftop terrace reconstructed from field scans with skyline depth.',zh:'大尺度屋顶花园与阶梯建筑实景扫描重建及四足机器人仿真。'}}
 ];
 let galleryFilter='all';
-function renderGallery(){
-  const host=document.getElementById('galleryGrid');
-  if(!host) return;
-  host.innerHTML='';
-  GALLERY_ITEMS.forEach(it=>{
-    if(galleryFilter!=='all'&&it.cat!==galleryFilter) return;
-    const card=document.createElement('div');
-    card.className='gal-card';
-    let frame='<div class="gal-frame">';
-    if(it.img){
-      frame+='<img src="'+it.img+'" alt="'+it.title[lang]+'" loading="lazy">';
-    }else{
-      frame+='<div class="gal-ph"><svg width="38" height="30" viewBox="0 0 38 30" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="4" width="36" height="24" rx="4" stroke="#7c8fb0" stroke-width="1.6"/><circle cx="11.5" cy="11.5" r="2.6" fill="#7c8fb0"/><path d="M5 24l8.5-8 6 5.5 6-6 7.5 8.5" stroke="#7c8fb0" stroke-width="1.6" stroke-linejoin="round"/></svg><span>'+tr('galPlaceholder')+'</span></div>';
-    }
-    frame+='<div class="gal-num">'+it.num+'</div><div class="gal-badge">'+it.badge[lang]+'</div></div>';
-    card.innerHTML=frame+'<div class="gal-body"><b>'+it.title[lang]+'</b><span>'+it.desc[lang]+'</span></div>';
-    if(it.img){card.addEventListener('click',()=>openLightboxSrc(it.img));}
-    host.appendChild(card);
+let stageItemId='g01';
+function galleryVisibleItems(){
+  return GALLERY_ITEMS.filter(it=>galleryFilter==='all'||it.cat===galleryFilter);
+}
+function updateGalleryPillCounts(){
+  document.querySelectorAll('#galleryTabs .tabbtn').forEach(b=>{
+    const cat=b.dataset.gcat;
+    const n=cat==='all'?GALLERY_ITEMS.length:GALLERY_ITEMS.filter(it=>it.cat===cat).length;
+    b.textContent=(lang==='zh'?b.dataset.labelZh:b.dataset.labelEn)+' ('+n+')';
   });
+}
+function renderGallery(){
+  updateGalleryPillCounts();
+  const items=galleryVisibleItems();
+  if(!items.some(it=>it.id===stageItemId)&&items.length) stageItemId=items[0].id;
+  const strip=document.getElementById('filmstrip');
+  strip.innerHTML='';
+  items.forEach(it=>{
+    const card=document.createElement('div');
+    card.className='film-card'+(it.id===stageItemId?' active':'');
+    card.dataset.gid=it.id;
+    card.innerHTML='<div class="film-thumb"><img src="'+it.poster+'" alt="'+it.title[lang]+'" loading="lazy"><div class="film-num">'+it.num+'</div></div><div class="film-cap">'+it.title[lang]+'</div>';
+    card.addEventListener('click',()=>showGalleryItem(it.id,true));
+    strip.appendChild(card);
+  });
+  showGalleryItem(stageItemId,false);
+}
+function showGalleryItem(id,scroll){
+  stageItemId=id;
+  const items=galleryVisibleItems();
+  const idx=items.findIndex(it=>it.id===id);
+  const it=items[idx];
+  if(!it) return;
+  const img=document.getElementById('stageImg');
+  img.src=it.gif;
+  img.alt=it.title[lang];
+  document.getElementById('stageBadge').textContent=it.badge[lang];
+  document.getElementById('stageTitle').textContent=it.title[lang];
+  document.getElementById('stageCounter').textContent=(idx+1)+' / '+items.length;
+  document.getElementById('stageDesc').textContent=it.desc[lang];
+  document.querySelectorAll('.film-card').forEach(c=>{
+    const active=c.dataset.gid===id;
+    c.classList.toggle('active',active);
+    if(active&&scroll) c.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+  });
+}
+function stepGallery(dir){
+  const items=galleryVisibleItems();
+  if(!items.length) return;
+  const idx=items.findIndex(it=>it.id===stageItemId);
+  const next=items[(idx+dir+items.length)%items.length];
+  showGalleryItem(next.id,true);
 }
 function filterGallery(cat,btn){
   galleryFilter=cat;
@@ -435,6 +517,11 @@ function openLightboxSrc(src){
   img.src=src;img.alt='Preview';
   lb.classList.add('open');document.body.style.overflow='hidden';
 }
+
+document.getElementById('stageFrame').addEventListener('click',()=>{
+  const img=document.getElementById('stageImg');
+  if(img.src) openLightboxSrc(img.src);
+});
 
 function copyCmd(btn){
   const text=btn.parentElement.querySelector('code').innerText;

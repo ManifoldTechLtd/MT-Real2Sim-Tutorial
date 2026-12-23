@@ -3,8 +3,10 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -240,3 +242,210 @@ class HeadlessChromeTests(WizardServerFixture):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class AssetManifestTests(unittest.TestCase):
+    def test_manifest_valid(self):
+        data = json.loads((REPO / "scripts" / "assets_manifest.json").read_text())
+        assets = data["assets"]
+        self.assertEqual(len(assets), 3)
+        for a in assets:
+            self.assertRegex(a["sha256"], r"^[0-9a-f]{64}$")
+            self.assertIn(a["track"], ("ons2", "rua"))
+            self.assertTrue(a["github_url"].startswith("https://github.com/"))
+            self.assertTrue(a["china_mirror_url"].startswith("https://"))
+            self.assertGreater(a["size_mb"], 0)
+
+
+class _MockAssetServer:
+    """In-process HTTP server serving a payload with Range support."""
+
+    def __init__(self, payload, status_for_paths=None):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        payload_bytes = payload
+        outer = self
+        outer.range_requests = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path == "/missing.bin":
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                rng = self.headers.get("Range")
+                if rng:
+                    outer.range_requests.append(rng)
+                    start = int(rng.replace("bytes=", "").split("-")[0])
+                    if start >= len(payload_bytes):
+                        self.send_response(416)
+                        self.end_headers()
+                        return
+                    body = payload_bytes[start:]
+                    self.send_response(206)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload_bytes)))
+                self.end_headers()
+                self.wfile.write(payload_bytes)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def url(self, name="asset.bin"):
+        return "http://127.0.0.1:%d/%s" % (self.port, name)
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class DownloadHelperTests(unittest.TestCase):
+    def setUp(self):
+        import hashlib
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp(prefix="wizdl_"))
+        self.payload = bytes(range(256)) * 4096  # 1 MB deterministic payload
+        self.sha = hashlib.sha256(self.payload).hexdigest()
+        self.server = _MockAssetServer(self.payload)
+        self.logs = []
+        self.cancel = threading.Event()
+
+    def tearDown(self):
+        self.server.stop()
+        import shutil as _sh
+        _sh.rmtree(self.tmp, ignore_errors=True)
+
+    def log(self, line):
+        self.logs.append(line)
+
+    def test_full_download_and_verify(self):
+        dest = self.tmp / "a.bin"
+        out = wiz.download_with_resume_and_verify([self.server.url()], dest, self.sha, self.log, self.cancel)
+        self.assertEqual(out, str(dest))
+        self.assertEqual(dest.read_bytes(), self.payload)
+        self.assertFalse(Path(str(dest) + ".part").exists())
+
+    def test_resume_from_part(self):
+        dest = self.tmp / "b.bin"
+        half = len(self.payload) // 2
+        Path(str(dest) + ".part").write_bytes(self.payload[:half])
+        wiz.download_with_resume_and_verify([self.server.url()], dest, self.sha, self.log, self.cancel)
+        self.assertEqual(dest.read_bytes(), self.payload)
+        self.assertTrue(self.server.range_requests, "expected a Range request")
+        self.assertIn("bytes=%d-" % half, self.server.range_requests[0])
+
+    def test_checksum_mismatch_rejected(self):
+        dest = self.tmp / "c.bin"
+        with self.assertRaises(RuntimeError) as ctx:
+            wiz.download_with_resume_and_verify([self.server.url()], dest, "0" * 64, self.log, self.cancel)
+        self.assertIn("checksum mismatch", str(ctx.exception).lower())
+        self.assertFalse(dest.exists())
+        self.assertFalse(Path(str(dest) + ".part").exists())
+
+    def test_404_fallback_to_next_url(self):
+        dest = self.tmp / "d.bin"
+        urls = [self.server.url("missing.bin"), self.server.url()]
+        wiz.download_with_resume_and_verify(urls, dest, self.sha, self.log, self.cancel)
+        self.assertEqual(dest.read_bytes(), self.payload)
+
+    def test_all_404_raises(self):
+        dest = self.tmp / "e.bin"
+        with self.assertRaises(RuntimeError) as ctx:
+            wiz.download_with_resume_and_verify([self.server.url("missing.bin")], dest, self.sha, self.log, self.cancel)
+        self.assertIn("HTTP 404", str(ctx.exception))
+
+
+class DiskUsageAndCleanupTests(WizardServerFixture):
+    def test_disk_usage_schema(self):
+        data = json.loads(urllib.request.urlopen(BASE + "/api/disk-usage", timeout=15).read())
+        self.assertIn("images", data)
+        self.assertIn("volumes", data)
+        self.assertIsInstance(data["dataset_gb"], (int, float))
+        self.assertIsInstance(data["models_gb"], (int, float))
+        names = [im["name"] for im in data["images"]]
+        self.assertIn("r2s2r-isaac:6.2.0", names)
+        self.assertIn("isaac_nav_ros2:jazzy", names)
+        for im in data["images"]:
+            self.assertIsInstance(im["present"], bool)
+
+    def _post_cleanup(self, payload):
+        req = urllib.request.Request(
+            BASE + "/api/cleanup",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            resp = urllib.request.urlopen(req, timeout=5)
+            return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_cleanup_rejects_missing_confirm(self):
+        code, body = self._post_cleanup({"mode": "caches"})
+        self.assertEqual(code, 400)
+
+    def test_cleanup_rejects_false_confirm(self):
+        code, body = self._post_cleanup({"mode": "caches", "confirm": False})
+        self.assertEqual(code, 400)
+
+    def test_cleanup_rejects_invalid_mode(self):
+        code, body = self._post_cleanup({"mode": "everything", "confirm": True})
+        self.assertEqual(code, 400)
+
+
+class PublishScriptTests(unittest.TestCase):
+    def test_publish_bash_syntax(self):
+        r = subprocess.run(["bash", "-n", str(REPO / "scripts" / "publish_release_assets.sh")], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr.decode()[:300])
+
+    def test_setup_bash_syntax(self):
+        r = subprocess.run(["bash", "-n", str(REPO / "scripts" / "setup.sh")], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr.decode()[:300])
+
+    def test_publish_no_personal_paths(self):
+        text = (REPO / "scripts" / "publish_release_assets.sh").read_text()
+        self.assertNotIn("/home/yu", text)
+        self.assertNotIn("/home/mt", text)
+
+
+class WorkflowFileTests(unittest.TestCase):
+    def test_workflow_valid_yaml(self):
+        try:
+            import yaml
+        except Exception:
+            self.skipTest("pyyaml not installed")
+        data = yaml.safe_load((REPO / ".github" / "workflows" / "publish-ros2-image.yml").read_text())
+        self.assertIn("jobs", data)
+        perms = data.get("permissions", {})
+        self.assertEqual(perms.get("packages"), "write")
+        text = (REPO / ".github" / "workflows" / "publish-ros2-image.yml").read_text()
+        self.assertIn("ghcr.io/manifoldtechltd/isaac_nav_ros2", text)
+        self.assertIn("docker/Dockerfile.ros2", text)
+
+
+class WebuiFirstRunTests(unittest.TestCase):
+    def test_webui_js_parses(self):
+        html = (REPO / "webui" / "static" / "index.html").read_text()
+        scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+        self.assertTrue(scripts)
+        probe = REPO / "tests" / "_webui_probe.js"
+        probe.write_text("\n".join(scripts))
+        try:
+            r = subprocess.run(["node", "--check", str(probe)], capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stderr.decode()[:400])
+        finally:
+            probe.unlink(missing_ok=True)
+
+    def test_webui_first_run_symbols(self):
+        html = (REPO / "webui" / "static" / "index.html").read_text()
+        for sym in ("btnFirstRunOns2", "btnFirstRunRua", "firstRunOns2Demo", "firstRunRuaDemo"):
+            self.assertIn(sym, html)

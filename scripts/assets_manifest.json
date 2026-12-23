@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "release_tag": "v0.2.1",
+  "assets": [
+    {
+      "name": "inspection_rm_v2_gaussroot.usdz",
+      "sha256": "19b0b929ef1a5fd90a9b1f91fab64c40ca4b98cebf36176fa62692e3116f1c90",
+      "size_mb": 711,
+      "track": "ons2",
+      "license": "CC BY-NC-SA 4.0",
+      "github_url": "https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/releases/download/v0.2.1/inspection_rm_v2_gaussroot.usdz",
+      "china_mirror_url": "https://gh-proxy.com/https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/releases/download/v0.2.1/inspection_rm_v2_gaussroot.usdz"
+    },
+    {
+      "name": "robomaster_visual.usdz",
+      "sha256": "f4915246eaa82ff936ea04c7aa619682babcee41c169af69bf95c1d7ddf51852",
+      "size_mb": 48,
+      "track": "ons2",
+      "license": "CC BY-NC-SA 4.0",
+      "github_url": "https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/releases/download/v0.2.1/robomaster_visual.usdz",
+      "china_mirror_url": "https://gh-proxy.com/https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/releases/download/v0.2.1/robomaster_visual.usdz"
+    },
+    {
+      "name": "rua_table_gaussroot.usdz",
+      "sha256": "07741ccc741a79b3918fdfa0ffbcd13051420b8a4e981cbb86307eda8591d6fe",
+      "size_mb": 114,
+      "track": "rua",
+      "license": "CC BY-NC-SA 4.0",
+      "github_url": "https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/releases/download/v0.2.1/rua_table_gaussroot.usdz",
+      "china_mirror_url": "https://gh-proxy.com/https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/releases/download/v0.2.1/rua_table_gaussroot.usdz"
+    }
+  ]
+}
