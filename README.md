@@ -2,7 +2,7 @@ English | [简体中文](README.zh-CN.md)
 
 # MT-Real2Sim (Isaac Sim 6.2)
 
-![version](https://img.shields.io/badge/version-0.2.1-blue) [![Project Page](https://img.shields.io/badge/Project_Page-Live_Showcase-16a34a)](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/) [![ONS2 Stack](https://img.shields.io/badge/ONS2-Navigation_Stack-6366f1)](https://github.com/ManifoldTechLtd/Odin-Nav-Stack2)
+![version](https://img.shields.io/badge/version-0.2.1-blue) [![Project Page](https://img.shields.io/badge/Project_Page-Live_Showcase-16a34a)](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/) [![ONS2 Stack](https://img.shields.io/badge/ONS2-Navigation_Stack-6366f1)](https://github.com/ManifoldTechLtd/Odin-Nav-Stack2) [![Nav Wiki](https://img.shields.io/badge/Nav_Wiki-Knowledge_Base-ea580c)](https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html)
 
 <p align="center">
   <img src="asset/display/mt_r2st_logo.jpg" alt="MT-Real2Sim logo" height="80">
@@ -12,7 +12,7 @@ English | [简体中文](README.zh-CN.md)
   <img src="asset/display/mt_r2s.gif" alt="MT-Real2Sim — Isaac Sim 6.2 Real2Sim demo" width="100%">
 </p>
 
-> **ONS2 Navigation Demo Video**: *(Coming soon)* | **Fast-RUA Tabletop Manipulation Demo Video**: *(Coming soon)* | **Project Page**: <https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 Navigation Stack**: <https://github.com/ManifoldTechLtd/Odin-Nav-Stack2>
+> **ONS2 Navigation Demo Video**: *(Coming soon)* | **Fast-RUA Tabletop Manipulation Demo Video**: *(Coming soon)* | **Project Page**: <https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 Navigation Stack**: <https://github.com/ManifoldTechLtd/Odin-Nav-Stack2> | **Nav Wiki**: <https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html>
 
 **MT-Real2Sim** is an **Isaac Sim 6.2 (RT2 + NuRec 3DGS) ↔ ROS 2 Jazzy** Real2Sim framework for embodied AI. It covers two tracks on one shared simulation core: **ONS2 mobile navigation** in photorealistic 1:1 scanned scenes, and **Fast-RUA tabletop manipulation** with dual-Odin1 RGB-D perception and a persistent Python Harness.
 

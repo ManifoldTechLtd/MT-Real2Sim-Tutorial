@@ -2,7 +2,7 @@
 
 # MT-Real2Sim（Isaac Sim 6.2）
 
-![version](https://img.shields.io/badge/version-0.2.1-blue) [![项目主页](https://img.shields.io/badge/%E9%A1%B9%E7%9B%AE%E4%B8%BB%E9%A1%B5-Project_Page-16a34a)](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/?lang=zh) [![ONS2 导航仓库](https://img.shields.io/badge/ONS2-%E5%AF%BC%E8%88%AA%E4%BB%93%E5%BA%93-6366f1)](https://github.com/ManifoldTechLtd/Odin-Nav-Stack2)
+![version](https://img.shields.io/badge/version-0.2.1-blue) [![项目主页](https://img.shields.io/badge/%E9%A1%B9%E7%9B%AE%E4%B8%BB%E9%A1%B5-Project_Page-16a34a)](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/?lang=zh) [![ONS2 导航仓库](https://img.shields.io/badge/ONS2-%E5%AF%BC%E8%88%AA%E4%BB%93%E5%BA%93-6366f1)](https://github.com/ManifoldTechLtd/Odin-Nav-Stack2) [![导航 Wiki](https://img.shields.io/badge/%E5%AF%BC%E8%88%AA_Wiki-%E5%9C%A8%E7%BA%BF%E7%99%BE%E7%A7%91-ea580c)](https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html)
 
 <p align="center">
   <img src="asset/display/mt_r2st_logo.jpg" alt="MT-Real2Sim logo" height="80">
@@ -12,7 +12,7 @@
   <img src="asset/display/mt_r2s.gif" alt="MT-Real2Sim — Isaac Sim 6.2 仿真演示" width="100%">
 </p>
 
-> **ONS2 导航演示视频**：*（待剪辑完成后补充链接）* | **Fast-RUA 桌面操作演示视频**：*（待剪辑完成后补充链接）* | **项目主页**：<https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 导航仓库**：<https://github.com/ManifoldTechLtd/Odin-Nav-Stack2>
+> **ONS2 导航演示视频**：*（待剪辑完成后补充链接）* | **Fast-RUA 桌面操作演示视频**：*（待剪辑完成后补充链接）* | **项目主页**：<https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 导航仓库**：<https://github.com/ManifoldTechLtd/Odin-Nav-Stack2> | **导航 Wiki**：<https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html>
 
 **MT-Real2Sim** 是基于 **Isaac Sim 6.2（RT2 + NuRec 3DGS）↔ ROS 2 Jazzy** 的 Real2Sim 具身智能框架。它在同一套仿真核心上覆盖两条路线：面向照片级 1:1 扫描场景的 **ONS2 移动导航**，以及结合双 Odin1 RGB-D 感知、持久 Python Harness 的 **Fast-RUA 桌面操作**。
 
