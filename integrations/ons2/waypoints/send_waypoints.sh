@@ -3,7 +3,7 @@
 set -uo pipefail
 
 RUNTIME="ros2"
-SCENE="office_0923_sim"
+SCENE="inspection_rm_sim"
 CONTAINER="isaac_nav_ros2"
 while [[ $# -gt 0 ]]; do
   case "$1" in

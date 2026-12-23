@@ -1,0 +1,7 @@
+# Isaac Sim 6.2 runtime (tag r2s2r-isaac:6.2.0), used by both ONS2 navigation and Fast-RUA arm sim.
+# Adds the Python packages required by run_sim.py / arm_sim.py (the 6.2 base image already bundles fastapi/uvicorn,
+# while msgpack, pyyaml, and opencv-python-headless are added here).
+FROM nvcr.io/nvidia/isaac-sim:6.2.0
+
+USER root
+RUN /isaac-sim/python.sh -m pip install --no-cache-dir pyyaml opencv-python-headless msgpack

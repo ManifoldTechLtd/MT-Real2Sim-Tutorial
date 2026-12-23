@@ -17,7 +17,7 @@
   "unknown_cells": 36511,
   "elapsed_sec": 6.2,
   "name": "inspection_rm",
-  "usdz": "out/inspection_rm.usdz",
-  "mesh": "mesh/mesh.ply",
+  "usdz": "inspection_rm_v2.usdz",
+  "mesh": "mesh.ply",
   "pcd": "cloud_map.pcd"
 }

@@ -4,19 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>仿真机器人控制台 · MT-Real2Sim</title>
+<link rel="icon" href="data:,">
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c1118; color: #d6dde6; font: 14px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
   h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
-  h2 { font-size: 14px; margin: 0 0 10px; color: #8fb3d9; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
-  .wrap { max-width: 1440px; margin: 0 auto; padding: 16px; }
-  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
+  h2 { font-size: 14px; margin: 0 0 6px; color: #8fb3d9; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 8px 14px; }
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px;
          border-bottom: 1px solid #223041; padding-bottom: 10px; }
   .top .spacer { flex: 1; }
   .muted { color: #7d8894; font-size: 12px; }
   .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  .card { background: #131a24; border: 1px solid #24303f; border-radius: 10px; padding: 14px;
+  .rua-core-grid { grid-template-columns: 1.32fr 0.88fr 0.62fr; align-items: start; }
+  @media (max-width: 1180px) { .rua-core-grid { grid-template-columns: 1fr 1fr; } .rua-core-grid .rua-live-col { grid-column: 1/-1; } }
+  @media (max-width: 760px) { .rua-core-grid { grid-template-columns: 1fr; } }
+  .lturn { border:1px solid #223041; border-radius:6px; padding:4px 6px; margin-bottom:5px; background:#0d141d; }
+  .lturn .lt-line2 { color:#8fa3bb; margin-top:1px; }
+  .lturn.lt-err { border-color:#5a2c2c; }
+  .card { background: #131a24; border: 1px solid #24303f; border-radius: 10px; padding: 9px 12px;
           box-shadow: 0 2px 8px rgba(0,0,0,.25); }
   .badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8a97a5; }
@@ -66,6 +73,13 @@
   .zone.exec { border: 1px solid #2a5b2a; }
   .toast { position: fixed; right: 16px; bottom: 16px; background: #1f6feb; color: #fff; padding: 10px 14px; border-radius: 8px; display: none; max-width: 420px; font-size: 13px; z-index: 9; }
   .langbtn { height: 30px; padding: 0 12px; font-size: 12px; border-radius: 15px; background: #223041; border-color: #3a4c63; }
+  .tabbar { display:flex; gap:8px; margin:0 0 8px; }
+  .tabbar button { height:34px; border-radius:18px; padding:0 16px; font-weight:600; }
+  .tabbar button.active { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  .rua-img-disabled { opacity:.35; filter:saturate(.35); }
+  .turn { border:1px solid #24303f; border-radius:8px; padding:8px; margin:8px 0; background:#0f1520; }
+  .turn pre { margin:6px 0 0; max-height:150px; }
+  .mode-active { background:#1f6feb !important; border-color:#1f6feb !important; color:#fff !important; }
   .rec-status { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #24303f; border-radius: 6px; background: #10161f; margin: 6px 0; font-size: 12px; }
 </style>
 </head>
@@ -74,13 +88,19 @@
   <div class="top">
     <img src="/asset/logo.jpg" alt="ManifoldTech" style="height:28px;border-radius:4px">
     <h1 data-i18n="appTitle">仿真机器人控制台</h1>
-    <span class="badge ok" id="appVersion">v0.2.0</span>
+    <span class="badge ok" id="appVersion">v0.2.1</span>
     <span class="muted" id="ts"></span>
     <span class="pill" id="launchInfo"></span>
     <span class="spacer"></span>
     <button class="langbtn" id="langBtn" onclick="toggleLang()">EN</button>
   </div>
 
+  <div class="tabbar">
+    <button id="tabNav" class="active" onclick="switchWorkspace('nav')" data-i18n="tabNav">导航仿真 (ONS2)</button>
+    <button id="tabRua" onclick="switchWorkspace('rua')" data-i18n="tabRua">机械臂 RUA (Odin1)</button>
+  </div>
+
+  <div id="navWorkspace">
   <div id="freezeBanner" class="banner bad" style="display:none" data-i18n="freezeBanner">
     ⚠ 检测到仿真主循环冻结（帧计数 &gt;30s 未增长）。系统已自动取证（Python 全线程堆栈 + Kit 日志 + GPU 快照，见下方事件记录中的证据包路径）。建议「重启」。
   </div>
@@ -190,7 +210,7 @@
   <div class="card" style="margin-top:12px">
     <h2 data-i18n="batchTitle">批量转换（地图包一键全转）</h2>
     <div class="row"><label data-i18n="rootDir">根目录</label><input id="batchRoot" style="flex:1"
-        value="" placeholder="/path/to/map-pack" readonly>
+        value="./map-pack" readonly>
       <button class="small" onclick="pickBatchRoot()" data-i18n="browse3">浏览</button>
       <button class="small" onclick="scanBatch()" data-i18n="scanBtn">扫描识别</button>
       <button class="primary" onclick="startBatch()" data-i18n="startBatchBtn">开始批量转换</button>
@@ -222,6 +242,157 @@
         <button class="small" onclick="loadLogs()" data-i18n="refresh">刷新</button>
       </div>
       <pre id="logs" data-i18n="logsHint">（点击刷新）</pre>
+    </div>
+  </div>
+  </div>
+  <!-- RUA Arm + Odin1 workspace -->
+  <div id="ruaWorkspace" style="display:none">
+    <div class="grid">
+      <div class="card" style="grid-column:1/-1">
+        <h2 data-i18n="ruaSvcTitle">服务状态 & 模式开关</h2>
+        <div class="row">
+          <span class="badge idle" id="svcArm">Arm Sim :18400</span>
+          <span class="badge idle" id="svcSam3">SAM3 :18300</span>
+          <span class="badge idle" id="svcVlm">VLM :18080</span>
+          <span class="badge idle" id="svcGpu">GPU</span>
+          <button class="small primary" id="ruaStartBtn" onclick="ruaStack('start')" data-i18n="ruaStart">一键启动 RUA</button>
+          <button class="small danger" id="ruaStopBtn" onclick="ruaStack('stop')" data-i18n="ruaStop">停止 RUA</button>
+          <button class="small" id="ruaGuiBtn" onclick="ruaOpenGui()" data-i18n="ruaGui">打开 Isaac GUI</button>
+        </div>
+        <div class="row">
+          <label data-i18n="cameraMode">相机模式</label>
+          <button class="small" id="camSingleBtn" onclick="ruaSetConfig({camera_mode:'single_odin'})" data-i18n="singleOdin">单 Odin1 (仅外部)</button>
+          <button class="small" id="camDualBtn" onclick="ruaSetConfig({camera_mode:'odin_plus_wrist'})" data-i18n="dualCam">双 Odin1 (外部 + 腕部 Odin1)</button>
+          <label data-i18n="depthMode">深度模式</label>
+          <button class="small" id="depthMeshBtn" onclick="ruaSetConfig({depth_mode:'mesh_depth'})" data-i18n="meshDepth">Odin深度</button>
+          <label data-i18n="poseSourceLabel">Pose 来源</label>
+          <button class="small" id="poseOdinBtn" onclick="ruaSetConfig({pose_source:'odin_pose'})" data-i18n="poseOdin">Odin1 Pose 驱动</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(280px,1fr));margin-top:12px">
+      <div class="card">
+        <h2><span data-i18n="odinRgbTitle">Odin1 主视角 RGB</span> <span class="badge idle" id="liveOdinRgb" style="float:right;font-size:11px">LIVE · -- fps</span></h2>
+        <img id="odinRgbImg" alt="Odin RGB" style="width:100%;max-height:215px;object-fit:contain;border-radius:8px;background:#090d13;min-height:150px">
+      </div>
+      <div class="card">
+        <h2><span data-i18n="odinDepthTitle">Odin1 深度图</span> <span class="badge idle" id="liveOdinDepth" style="float:right;font-size:11px">LIVE · -- fps</span></h2>
+        <img id="odinDepthImg" alt="Odin depth" style="width:100%;max-height:215px;object-fit:contain;border-radius:8px;background:#090d13;min-height:150px">
+      </div>
+      <div class="card" id="wristPanel" style="position:relative">
+        <h2><span data-i18n="wristTitle">腕部 Odin1 RGB</span> <span class="badge idle" id="liveWristRgb" style="float:right;font-size:11px">LIVE · -- fps</span></h2>
+        <img id="wristRgbImg" alt="wrist RGB" style="width:100%;max-height:215px;object-fit:contain;border-radius:8px;background:#090d13;min-height:150px">
+        <span class="badge warn" id="wristOverlay" style="display:none;position:absolute;right:22px;top:44px" data-i18n="wristClosed">已关闭 · 单 Odin 对比模式</span>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <div class="card rua-live-col" style="border-color:#1e2938">
+        <h2><span data-i18n="liveTurnsTitle">实时步骤</span> <span class="badge idle" id="liveTurnBadge" style="float:right;font-size:11px">idle</span></h2>
+        <div id="liveTurnInstr" class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px">-</div>
+        <div id="liveTurnStrip" class="scrollbox muted" style="max-height:310px;font-size:11px">等待任务运行...</div>
+      </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:12px">
+      <div class="card">
+        <h2 data-i18n="armManualTitle">机械臂状态 & 手动操作 + 单 Odin 数据录制</h2>
+        <div class="kv" id="armKv"></div>
+        <div class="row">
+          <button class="small" id="ruaHomeBtn" onclick="ruaArmOp('home')">Home</button>
+          <button class="small" id="gripOpenBtn" onclick="ruaArmOp('gripper',{opening:'open'})" data-i18n="gripOpen">打开夹爪</button>
+          <button class="small" id="gripCloseBtn" onclick="ruaArmOp('gripper',{opening:'close'})" data-i18n="gripClose">闭合夹爪</button>
+        </div>
+        <div class="row">
+          <label>Jog ±3cm</label>
+          <button class="small" id="nudgeXp" onclick="ruaNudge(0.03,0,0)">X+</button>
+          <button class="small" id="nudgeXm" onclick="ruaNudge(-0.03,0,0)">X-</button>
+          <button class="small" id="nudgeYp" onclick="ruaNudge(0,0.03,0)">Y+</button>
+          <button class="small" id="nudgeYm" onclick="ruaNudge(0,-0.03,0)">Y-</button>
+          <button class="small" id="nudgeZp" onclick="ruaNudge(0,0,0.03)">Z+</button>
+          <button class="small" id="nudgeZm" onclick="ruaNudge(0,0,-0.03)">Z-</button>
+        </div>
+        <div class="row">
+          <button class="small primary" id="measureBtn" onclick="ruaMeasureTest()" data-i18n="measureBtn">测距精度检验 (SAM3 vs GT)</button>
+        </div>
+        <div id="measureTable" class="muted scrollbox" style="max-height:150px"></div>
+        <div style="border-top:1px solid #24303f;margin-top:10px;padding-top:10px">
+          <h2 data-i18n="recordTitle">单 Odin 数据采集（图像+深度+机器人状态）</h2>
+          <div class="rec-status"><span class="dot" id="recDot"></span><span id="recStatus">未录制</span></div>
+          <div class="row">
+            <button class="small primary" id="recStartBtn" onclick="ruaRecordCtl('start')" data-i18n="recordStart">开始连续录制</button>
+            <button class="small" id="recStopBtn" onclick="ruaRecordCtl('stop')" data-i18n="recordStop">停止录制</button>
+            <button class="small" id="recSnapBtn" onclick="ruaRecordCtl('snapshot')" data-i18n="recordSnap">单帧抓拍</button>
+          </div>
+          <div class="muted" id="recDir"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="fastTitle">Fast-RUA 自主任务执行</h2>
+        <div class="row">
+          <input id="instrInput" style="flex:1;min-width:260px" value="Put the blue cube into the red box">
+        </div>
+        <div class="row">
+          <button class="small primary" id="presetRealTable" onclick="ruaPreset(0)" data-i18n="presetRealTable">实景桌面: 蓝块→红盒</button>
+        </div>
+        <div class="muted" style="font-size:11px;line-height:1.45;margin:-2px 0 6px" data-i18n="presetResetHint">提示：点击上方场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。</div>
+        <div class="row">
+          <label>max_turns</label><input id="maxTurnsInput" value="18" style="width:60px">
+          <label>VLM Endpoint</label><input id="vlmUrlInput" value="http://127.0.0.1:18080/v1" style="width:210px">
+          <label>model</label><input id="vlmModelInput" value="fast-rua-4b" style="width:125px">
+          <button class="small primary" id="epStartBtn" onclick="ruaEpisodeStart()" data-i18n="runRua">运行 RUA 任务</button>
+          <button class="small danger" id="epStopBtn" onclick="ruaEpisodeStop()" data-i18n="epStop">停止</button>
+          <span class="pill" id="epStatus">idle</span>
+        </div>
+        <div id="turnTrace" class="scrollbox muted" style="max-height:380px" data-i18n="noTurns">暂无 Turn 数据</div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <div class="card" style="grid-column:1/-1">
+        <h2 data-i18n="hdRecTitle">高清素材录制 (Isaac Sim + 网页端)</h2>
+        <div class="row" style="border-bottom:1px solid #24303f;padding-bottom:10px">
+          <b data-i18n="hdIsaacRow">高清录制 Isaac Sim 3D 窗口 (后台无遮挡 MP4)</b>
+          <select id="hdCropMode">
+            <option value="full" data-i18n="hdCropFull">完整 Isaac 窗口</option>
+            <option value="viewport" data-i18n="hdCropViewport">纯净 3D 视口</option>
+          </select>
+          <select id="hdFpsMode">
+            <option value="24" data-i18n="hdFps24">24 FPS (HD)</option>
+            <option value="15" data-i18n="hdFps15">15 FPS</option>
+            <option value="30" data-i18n="hdFps30">30 FPS</option>
+          </select>
+          <button class="small primary" id="hdIsaacStartBtn" onclick="hdIsaacStart()" data-i18n="hdIsaacStart">开始高清录制 Isaac</button>
+          <button class="small danger" id="hdIsaacStopBtn" onclick="hdIsaacStop()" data-i18n="hdIsaacStop">停止录制</button>
+          <button class="small" id="hdOpenDirBtn" onclick="hdOpenVideoDir()" data-i18n="hdOpenDir">打开视频目录</button>
+          <span class="badge idle" id="hdRecBadge"><span class="dot" id="hdRecDot"></span><span id="hdRecText">idle</span></span>
+        </div>
+        <div class="row" style="margin-top:2px">
+          <span class="muted" data-i18n="hdRecent">最近 Isaac MP4</span>
+          <div id="hdVideoList" style="width:100%" class="muted">-</div>
+        </div>
+        <div class="row" style="border-top:1px solid #24303f;padding-top:10px;margin-top:10px">
+          <b data-i18n="webRecRow">手动录制网页控制台 (浏览器原生高清录屏)</b>
+          <button class="small primary" id="webRecStartBtn" onclick="webuiRecStart()" data-i18n="webRecStart">开始录制网页端</button>
+          <button class="small danger" id="webRecStopBtn" onclick="webuiRecStop()" data-i18n="webRecStop">停止并保存 WebM</button>
+          <span class="badge idle" id="webRecBadge">idle</span>
+          <span class="muted" data-i18n="webRecHint">浏览器会弹出“选择要共享的标签页/屏幕”，开始录制网页端画面。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <div class="card" style="grid-column:1/-1">
+        <h2 data-i18n="compareTitle">单 Odin vs Odin+腕部 定量对比</h2>
+        <div id="compareTables" class="muted">加载中</div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h2 data-i18n="historyTitle">历史运行记录</h2>
+        <table><thead><tr><th>run_id</th><th>模式</th><th>success</th><th>turns/steps</th><th>耗时</th><th>帧数</th><th>操作</th></tr></thead>
+        <tbody id="recordsTable"></tbody></table>
+      </div>
     </div>
   </div>
 </div>
@@ -320,6 +491,23 @@ const I18N = {
     parentDir: '..（上级目录）', noMatchFiles: '（无匹配文件）',
     pickFile: '选择文件', pickFolder: '选择文件夹', pickDataRoot: '选择数据根目录',
     batchEmptyHint: '',
+    tabNav: '导航仿真 (ONS2)', tabRua: '机械臂 RUA (Odin1)', ruaSvcTitle: '服务状态 & 模式开关',
+    ruaStart: '一键启动 RUA', ruaStop: '停止 RUA', cameraMode: '相机模式', singleOdin: '单 Odin1 (仅外部)',
+    dualCam: '双 Odin1 (外部 + 腕部 Odin1)', depthMode: '深度模式', meshDepth: 'Odin深度', lidarDepth: '', poseSourceLabel: 'Pose 来源', poseOdin: 'Odin1 Pose 驱动', poseFk: '',
+    liveTurnsTitle: '实时步骤',
+    presetRealTable: '实景桌面: 蓝块→红盒', recIdle: '未录制', recRecording: '录制中 · frames {n}', waitingTask: '等待任务运行...', idleWaiting: 'IDLE · 等待任务运行...', doneTurns: '完成: {res} · {n} 轮 · {s}s',
+    sceneLabel: '场景', resetScene: '重置场景', odinRgbTitle: 'Odin1 主视角 RGB', odinDepthTitle: 'Odin1 深度彩色图',
+    wristTitle: '腕部 Odin1 RGB', wristClosed: '已关闭 · 单 Odin 对比模式', armManualTitle: '机械臂状态 & 手动操作 + 单 Odin 数据录制',
+    gripOpen: '打开夹爪', gripClose: '闭合夹爪', measureBtn: '测距精度检验 (SAM3 vs GT)',
+    recordTitle: '单 Odin 数据采集（图像+深度+机器人状态）', recordStart: '开始连续录制', recordStop: '停止录制', recordSnap: '单帧抓拍',
+    fastTitle: 'Fast-RUA 自主任务执行', runRua: '运行 RUA 任务', epStop: '停止', noTurns: '暂无 Turn 数据',
+    presetResetHint: '提示：点击上方场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。',
+    compareTitle: '单 Odin vs Odin+腕部 定量对比', historyTitle: '历史运行记录', ruaGui: '打开 Isaac GUI',
+    hdRecTitle: '高清素材录制 (Isaac Sim + 网页端)', hdIsaacRow: '高清录制 Isaac Sim 3D 窗口 (后台无遮挡 MP4)',
+    hdCropFull: '完整 Isaac 窗口', hdCropViewport: '纯净 3D 视口', hdFps24: '24 FPS (HD)', hdFps15: '15 FPS', hdFps30: '30 FPS',
+    hdIsaacStart: '开始高清录制 Isaac', hdIsaacStop: '停止录制', hdOpenDir: '打开视频目录', hdRecent: '最近 Isaac MP4',
+    webRecRow: '手动录制网页控制台 (浏览器原生高清录屏)', webRecStart: '开始录制网页端', webRecStop: '停止并保存 WebM',
+    webRecHint: '浏览器会弹出“选择要共享的标签页/屏幕”，开始录制网页端画面。',
     delete: '删',
   },
   en: {
@@ -397,10 +585,28 @@ const I18N = {
     parentDir: '.. (parent)', noMatchFiles: '(no matching files)',
     pickFile: 'Pick file', pickFolder: 'Pick folder', pickDataRoot: 'Pick data root directory',
     batchEmptyHint: '',
+    tabNav: 'Navigation Sim (ONS2)', tabRua: 'RUA Arm (Odin1)', ruaSvcTitle: 'Services & Mode Switches',
+    ruaStart: 'Start RUA Stack', ruaStop: 'Stop RUA', cameraMode: 'Camera mode', singleOdin: 'Single Odin1 (external only)',
+    dualCam: 'Dual Odin1 (external + wrist Odin1)', depthMode: 'Depth mode', meshDepth: 'Odin Depth', lidarDepth: '', poseSourceLabel: 'Pose source', poseOdin: 'Odin1 Pose driven', poseFk: '',
+    liveTurnsTitle: 'Live Turns',
+    presetRealTable: 'Real Table: Blue → Red Box', recIdle: 'Idle', recRecording: 'Recording · frames {n}', waitingTask: 'Waiting for task...', idleWaiting: 'IDLE · Waiting for task...', doneTurns: 'Done: {res} · {n} turns · {s}s',
+    sceneLabel: 'Scene', resetScene: 'Reset Scene', odinRgbTitle: 'Odin1 Primary RGB', odinDepthTitle: 'Odin1 Depth',
+    wristTitle: 'Wrist Odin1 RGB', wristClosed: 'Disabled · single-Odin comparison mode', armManualTitle: 'Arm Status & Manual Control + Single-Odin Recording',
+    gripOpen: 'Open Gripper', gripClose: 'Close Gripper', measureBtn: 'Measure Accuracy (SAM3 vs GT)',
+    recordTitle: 'Single-Odin Data Capture (image + depth + robot state)', recordStart: 'Start Continuous Recording', recordStop: 'Stop Recording', recordSnap: 'Snapshot',
+    fastTitle: 'Fast-RUA Autonomous Task', runRua: 'Run RUA Task', epStop: 'Stop', noTurns: 'No turn data yet',
+    presetResetHint: 'Note: The scene preset button above resets the table and arm; clicking "Run RUA Task" continues directly from the current state.',
+    compareTitle: 'Single-Odin vs Odin+Wrist Quantitative Comparison', historyTitle: 'Run History', ruaGui: 'Open Isaac GUI',
+    hdRecTitle: 'HD Capture (Isaac Sim + Web Console)', hdIsaacRow: 'HD record Isaac Sim 3D window (unoccluded background MP4)',
+    hdCropFull: 'Full Isaac window', hdCropViewport: 'Clean 3D viewport', hdFps24: '24 FPS (HD)', hdFps15: '15 FPS', hdFps30: '30 FPS',
+    hdIsaacStart: 'Start HD Isaac Recording', hdIsaacStop: 'Stop Recording', hdOpenDir: 'Open Video Folder', hdRecent: 'Recent Isaac MP4s',
+    webRecRow: 'Manual Web Console Recording (native browser screen capture)', webRecStart: 'Start WebUI Recording', webRecStop: 'Stop and Save WebM',
+    webRecHint: 'The browser will ask which tab/screen to share, then records the WebUI view.',
     delete: 'del',
   }
 };
-let LANG = localStorage.getItem('consoleLang') || 'zh';
+const _qlang = new URLSearchParams(location.search).get('lang');
+let LANG = (_qlang === 'en' || _qlang === 'zh') ? _qlang : (localStorage.getItem('consoleLang') || 'zh');
 function t(key, vars) {
   let s = (I18N[LANG] && I18N[LANG][key]) || I18N.zh[key] || key;
   if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]);
@@ -410,7 +616,7 @@ function applyI18n() {
   document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-  $('langBtn').textContent = LANG === 'zh' ? 'EN' : '中文';
+  $('langBtn').textContent = LANG === 'zh' ? 'EN' : 'ZH';
   const btn = $('pickToggle');
   btn.textContent = $('pickMode').checked ? t('pickOn') : t('pickOff');
   updateMissionButtons();
@@ -421,8 +627,9 @@ function applyI18n() {
 function toggleLang() {
   LANG = LANG === 'zh' ? 'en' : 'zh';
   localStorage.setItem('consoleLang', LANG);
-  applyI18n();
-  pollStatus(); pollTasks();
+  
+applyI18n();
+  pollStatus(); pollTasks(); pollRuaEpisodeLog(); if (typeof pollRuaStatus === 'function') pollRuaStatus();
 }
 
 // ---------------- 航点任务（地图选点） ----------------
@@ -894,12 +1101,505 @@ function taskResultHtml(tk) {
   return `<div class="muted">${JSON.stringify(tk.result)}</div>`;
 }
 
+
+// ---------------- RUA Arm / Odin1 workspace ----------------
+let RUA = {status:null, activeRun:null, streamKey:'', workspace:'nav', frameLoops:{}, taskSynced:false, currentTask:'real_table', offlineStreak:0, manualViewRun:false};
+const RUA_PRESETS = [
+  {task: 'real_table', instruction: 'Put the blue cube into the red box', max_turns: 18}
+];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function fmt3(v) { return Array.isArray(v) ? v.map(x => (+x).toFixed(3)).join(', ') : '-'; }
+function switchWorkspace(mode) {
+  RUA.workspace = mode === 'rua' ? 'rua' : 'nav';
+  $('navWorkspace').style.display = RUA.workspace === 'nav' ? '' : 'none';
+  $('ruaWorkspace').style.display = RUA.workspace === 'rua' ? '' : 'none';
+  $('tabNav').classList.toggle('active', RUA.workspace === 'nav');
+  $('tabRua').classList.toggle('active', RUA.workspace === 'rua');
+  if (RUA.workspace === 'rua') {
+    if (location.hash !== '#rua') history.replaceState(null, '', '#rua');
+    pollRuaStatus(); pollRuaRecords(); pollRuaCompare(); pollRuaEpisodeLog(); pollHdRecorder(true);
+    updateRuaStreams(true);
+  } else {
+    disconnectRuaStreams();
+    if (location.hash === '#rua') history.replaceState(null, '', location.pathname);
+  }
+}
+window.addEventListener('hashchange', () => { if (location.hash === '#rua') switchWorkspace('rua'); });
+$('instrInput').addEventListener('input', () => { RUA.taskSynced = true; });
+function ruaBadge(el, svc, label) {
+  const ok = !!(svc && svc.ok);
+  const starting = !!(svc && svc.starting);
+  el.className = 'badge ' + (ok ? 'ok' : (starting ? 'warn' : 'bad'));
+  el.textContent = label + (ok ? ' online' : (starting ? ' starting...' : ' offline'));
+}
+async function ruaStack(action, extra) {
+  if (action === 'start') toast('正在并行启动 Arm Sim + SAM3 + VLM（约 30~40 秒）...');
+  const r = await api('/api/rua/stack', Object.assign({action, service:'all', headless:true}, extra || {}));
+  toast(r.ok ? ('RUA stack ' + action + ' requested') : (r.error || 'stack failed'));
+  pollRuaStatus();
+}
+function ruaOpenGui() { ruaStack('start', {service:'arm_sim', gui:true}); }
+async function ruaSetConfig(body) {
+  const r = await api('/api/rua/config', body);
+  toast(r.ok ? '模式已切换' : (r.error || 'config failed'));
+  await pollRuaStatus();
+  updateRuaStreams(true);
+}
+async function ruaArmOp(op, extra) {
+  const r = await api('/api/rua/arm', Object.assign({op}, extra || {}));
+  toast(r.ok ? op + ' ok' : (r.error || op + ' failed'));
+  pollRuaStatus();
+}
+function ruaNudge(dx, dy, dz) { ruaArmOp('nudge', {dx, dy, dz}); }
+async function ruaPreset(i) {
+  const p = RUA_PRESETS[i];
+  $('instrInput').value = p.instruction;
+  RUA.currentTask = p.task;
+  $('maxTurnsInput').value = p.max_turns;
+  const r = await api('/api/rua/arm', {op: 'reset', task: p.task});
+  toast(r.ok ? ('场景已切换: ' + p.task) : (r.error || 'reset failed'));
+  pollRuaStatus();
+}
+async function ruaMeasureTest() {
+  $('measureTable').innerHTML = '<div class="muted">测量中...</div>';
+  const r = await api('/api/rua/arm', {op:'measure_test'});
+  if (!r.ok) { $('measureTable').textContent = r.error || 'measure failed'; return; }
+  const rows = Object.entries((r.result && r.result.objects) || {}).map(([name, x]) =>
+    `<tr><td>${esc(name)}</td><td>${x.found ? 'found' : 'missed'}</td><td>${fmt3(x.center)}</td><td>${fmt3(x.gt)}</td><td>${x.error_cm == null ? '-' : x.error_cm}</td><td>${x.z_error_cm == null ? '-' : x.z_error_cm}</td></tr>`).join('');
+  $('measureTable').innerHTML = `<table><thead><tr><th>object</th><th>found</th><th>measured xyz</th><th>GT xyz</th><th>err cm</th><th>zerr cm</th></tr></thead><tbody>${rows}</tbody></table><div class="muted">mean_error_cm: ${r.result.mean_error_cm}</div>`;
+}
+async function ruaRecordCtl(action) {
+  const r = await api('/api/rua/record', {action});
+  toast(r.ok ? (action + ' ok: ' + (r.run_id || '')) : (r.error || action + ' failed'));
+  pollRuaStatus();
+  pollRuaRecords();
+}
+async function ruaEpisodeStart() {
+  const st = (RUA.status && RUA.status.state) || {};
+  const r = await api('/api/rua/episode/start', {
+    task: RUA.currentTask || st.task || 'real_table',
+    instruction: $('instrInput').value,
+    camera_mode: st.camera_mode || 'odin_plus_wrist',
+    depth_mode: 'mesh_depth',
+    pose_source: 'odin_pose',
+    max_turns: +$('maxTurnsInput').value || 18,
+    reset: false,
+    vlm_url: $('vlmUrlInput').value,
+    model: $('vlmModelInput').value
+  });
+  if (r.ok) RUA.activeRun = r.run_id;
+  toast(r.ok ? 'episode started: ' + r.run_id : (r.error || 'episode failed'));
+  pollRuaEpisodeLog(); pollRuaStatus();
+}
+async function ruaEpisodeStop() {
+  const r = await api('/api/rua/episode/stop', {});
+  toast(r.ok ? 'stop signal sent' : (r.error || 'stop failed'));
+  pollRuaStatus();
+}
+function distillTurnLines(x) {
+  const code = x.code || '';
+  const acts = [];
+  ['measure','find','goto','gripper','look','home','wait'].forEach(fn => {
+    const m = code.match(new RegExp(fn + '\\s*\\(([^)]{0,70})'));
+    if (m) {
+      let args = m[1].replace(/\s+/g, ' ').trim();
+      if (args.length > 34) args = args.slice(0, 34) + '...';
+      acts.push(fn + '(' + args + ')');
+    }
+  });
+  let line2 = acts.slice(0, 3).join(' ');
+  const out = (x.stdout || '').trim();
+  const err = (x.error || '').trim();
+  const keys = [];
+  if (/NOT FOUND/i.test(out)) keys.push('NOT FOUND');
+  if (/holding/i.test(out)) keys.push('holding');
+  const mv = out.match(/Move: at \([^)]*\)/);
+  if (mv) keys.push(mv[0]);
+  if (keys.length) line2 = (line2 ? line2 + ' · ' : '') + keys.slice(0, 2).join(' · ');
+  if (err) {
+    const elines = err.split('\n').filter(Boolean);
+    line2 = (line2 ? line2 + ' · ' : '') + 'ERR: ' + elines[elines.length - 1].slice(0, 60);
+  }
+  if (!line2) line2 = (x.text || '').replace(/\s+/g, ' ').slice(0, 70);
+  if (line2.length > 96) line2 = line2.slice(0, 96) + '...';
+  return line2;
+}
+function renderLiveTurns(turns, summary, running, instruction) {
+  $('liveTurnInstr').textContent = instruction || '-';
+  const badge = $('liveTurnBadge');
+  if (running) { badge.className = 'badge ok'; badge.textContent = 'running'; }
+  else if (summary) { badge.className = 'badge ' + (summary.success ? 'ok' : 'bad'); badge.textContent = summary.success ? 'success' : 'failed'; }
+  else { badge.className = 'badge idle'; badge.textContent = 'idle'; }
+  if (!turns || !turns.length) {
+    $('liveTurnStrip').innerHTML = t('waitingTask');
+    return;
+  }
+  const html = turns.map(x => {
+    const err = !!(x.error && String(x.error).trim());
+    const tag = err ? '<span class="badge bad" style="font-size:10px">err</span>' : '<span class="badge ok" style="font-size:10px">ok</span>';
+    return `<div class="lturn${err ? ' lt-err' : ''}"><div class="row" style="margin:0"><b>T${x.turn}</b><span class="muted">${x.latency_s == null ? '-' : (+x.latency_s).toFixed(1) + 's'}</span>${tag}</div><div class="lt-line2">${esc(distillTurnLines(x))}</div></div>`;
+  }).join('');
+  const fin = summary ? `<div class="lturn" style="border-color:#2c3e55"><b>${t('doneTurns', {res: summary.success ? 'success' : 'failed', n: summary.turns, s: summary.duration_s})}</b></div>` : '';
+  $('liveTurnStrip').innerHTML = html + fin;
+  const el = $('liveTurnStrip');
+  el.scrollTop = el.scrollHeight;
+}
+function renderRuaTurns(turns, summary, logTail) {
+  if (!turns || !turns.length) {
+    $('turnTrace').innerHTML = logTail ? `<pre>${esc(logTail)}</pre>` : '暂无 Turn 数据';
+    return;
+  }
+  $('turnTrace').innerHTML = turns.map(x => `<div class="turn">
+    <div class="row" style="margin:0 0 4px"><b>Turn ${x.turn}</b><span class="pill">${x.latency_s == null ? '-' : x.latency_s}s</span>
+    <span class="badge ${x.success ? 'ok' : 'idle'}">${x.success ? 'success' : 'running'}</span></div>
+    <div>${esc(x.text || '')}</div>
+    ${x.code ? `<pre>${esc(x.code)}</pre>` : ''}
+    ${x.stdout ? `<div class="muted">stdout: ${esc(x.stdout)}</div>` : ''}
+    ${x.error ? `<div style="color:#ff9090">error: ${esc(x.error)}</div>` : ''}
+  </div>`).join('') + (summary ? `<div class="turn"><b>完成状态</b><div>success=${esc(summary.success)} · end_reason=${esc(summary.end_reason || '-')}${summary.end_reason === 'turn_limit' ? ' (已达 max_turns 上限自动结束)' : ''} · turns=${esc(summary.turns)} · duration=${esc(summary.duration_s)}s</div></div>` : '');
+}
+async function pollRuaEpisodeLog(runId) {
+  const qs = runId || RUA.activeRun ? '?run_id=' + encodeURIComponent(runId || RUA.activeRun) : '';
+  const r = await api('/api/rua/episode/log' + qs);
+  if (r.run_id) RUA.activeRun = r.run_id;
+  const er = r.summary && r.summary.end_reason ? ' · end_reason=' + r.summary.end_reason : '';
+  const fin = r.summary ? (' · success=' + r.summary.success) : '';
+  $('epStatus').textContent = r.run_id ? ((r.running ? 'running ' : 'finished ') + r.run_id + fin + er) : 'idle';
+  renderRuaTurns(r.turns, r.summary, r.log_tail);
+  renderLiveTurns(r.turns, r.summary, r.running, r.instruction || (r.summary || {}).instruction);
+}
+function updateModeButtons(st) {
+  const cm = st.camera_mode || '';
+  const dm = st.depth_mode || '';
+  $('camSingleBtn').classList.toggle('mode-active', cm === 'single_odin');
+  $('camDualBtn').classList.toggle('mode-active', cm === 'odin_plus_wrist');
+  $('depthMeshBtn').classList.toggle('mode-active', dm === 'mesh_depth');
+  const ps = st.pose_source || 'odin_pose';
+  $('poseOdinBtn').classList.toggle('mode-active', ps === 'odin_pose');
+  const single = cm === 'single_odin';
+  $('wristOverlay').style.display = single ? '' : 'none';
+  $('wristRgbImg').classList.toggle('rua-img-disabled', single);
+}
+async function pollRuaStatus() {
+  if (RUA.workspace !== 'rua') return;
+  const r = await api('/api/rua/status');
+  if (r.error) return;
+  RUA.status = r;
+  ruaBadge($('svcArm'), r.services.arm_sim, 'Arm Sim :18400');
+  ruaBadge($('svcSam3'), r.services.sam3, 'SAM3 :18300');
+  ruaBadge($('svcVlm'), r.services.vlm, 'VLM :18080');
+  const gpu = r.gpu || {};
+  $('svcGpu').className = 'badge idle';
+  $('svcGpu').textContent = `GPU ${gpu.mem_used_mb || '-'} / ${gpu.mem_total_mb || '-'} MiB`;
+  const st = r.state || {};
+  updateModeButtons(st);
+  if (!RUA.taskSynced) {
+    const firstTask = st.task || 'real_table';
+    RUA.currentTask = firstTask;
+    const firstPreset = RUA_PRESETS.find(p => p.task === firstTask);
+    if (firstPreset) {
+      $('instrInput').value = firstPreset.instruction;
+      $('maxTurnsInput').value = firstPreset.max_turns;
+    }
+    RUA.taskSynced = true;
+  }
+  const grip = st.gripper || {};
+  const poses = st.odin_poses || {};
+  const pe = poses.odin_ext || {}, pw = poses.odin_wrist || {};
+  const objRows = Object.entries(st.gt_objects || {}).map(([k,v]) => `<b>${esc(k)}</b><span>(${fmt3(v)})</span>`).join('');
+  const depthLabel = (st.depth_mode || 'mesh_depth') === 'mesh_depth' ? t('meshDepth') : esc(st.depth_mode || '-');
+  $('armKv').innerHTML = `
+    <b>TCP xyz</b><span>(${fmt3(st.tcp_xyz)})</span>
+    <b>pose_source</b><span>${esc(st.pose_source || '-')}</span>
+    <b>odin_ext xyz</b><span>(${fmt3(pe.xyz)}) · ΔFK ${pe.fk_diff_mm == null ? '-' : pe.fk_diff_mm} mm</span>
+    <b>odin_wrist xyz</b><span>(${fmt3(pw.xyz)}) · ΔFK ${pw.fk_diff_mm == null ? '-' : pw.fk_diff_mm} mm / ${pw.fk_diff_deg == null ? '-' : pw.fk_diff_deg}°</span>
+    <b>joints</b><span>${Array.isArray(st.joints) ? st.joints.slice(0,7).map(x=>(+x).toFixed(2)).join(', ') : '-'}</span>
+    <b>gripper width</b><span>${grip.width_m == null ? '-' : (+grip.width_m).toFixed(4)} m</span>
+    <b>holding</b><span>${grip.holding ? 'true' : 'false'}</span>
+    <b>task_success</b><span><span class="badge ${st.success ? 'ok' : 'idle'}">${st.success ? 'true' : 'false'}</span></span>
+    <b>mode</b><span>${esc(st.camera_mode || '-')} / ${depthLabel}</span>
+    ${objRows}`;
+  const mr = r.manual_record || {};
+  $('recDot').classList.toggle('on', !!mr.active);
+  $('recStatus').textContent = mr.active ? t('recRecording', {n: mr.frames}) : t('recIdle');
+  $('recDir').textContent = mr.dir ? ('保存目录: ' + mr.dir) : '';
+  const ep = r.episode || {};
+  if (ep.run_id) {
+    if (!RUA.activeRun || (ep.running && RUA.activeRun !== ep.run_id)) {
+      RUA.activeRun = ep.run_id;
+      RUA.manualViewRun = false;
+      pollRuaEpisodeLog(ep.run_id);
+    }
+    const epEnd = (!ep.running && ep.end_reason) ? ` · success=${ep.success} · end_reason=${ep.end_reason}` : '';
+    $('epStatus').textContent = (ep.running ? 'running ' : 'finished ') + ep.run_id + ` turns=${ep.turns_count}` + epEnd;
+  }
+  if (!ep.run_id && !RUA.manualViewRun && !ep.running) {
+    if (RUA.activeRun) RUA.activeRun = null;
+    $('liveTurnBadge').className = 'badge idle';
+    $('liveTurnBadge').textContent = 'idle';
+    $('liveTurnInstr').textContent = '-';
+    $('liveTurnStrip').innerHTML = t('idleWaiting');
+  }
+  updateRuaStreams();
+}
+function ruaDesiredCams() {
+  const st = (RUA.status && RUA.status.state) || {};
+  const single = (st.camera_mode || 'odin_plus_wrist') === 'single_odin';
+  const cams = [
+    {cam:'odin_rgb', img:'odinRgbImg', badge:'liveOdinRgb'},
+    {cam:'odin_depth', img:'odinDepthImg', badge:'liveOdinDepth'}
+  ];
+  if (!single) cams.push({cam:'wrist_rgb', img:'wristRgbImg', badge:'liveWristRgb'});
+  return cams;
+}
+function ruaLiveBadge(id, fps, active) {
+  const el = $(id);
+  if (!el) return;
+  el.className = 'badge ' + (active ? 'ok' : 'idle');
+  el.textContent = active ? ('LIVE · ' + fps.toFixed(1) + ' fps') : 'LIVE · -- fps';
+}
+function stopRuaFrameLoop(cam, clearImage) {
+  const loop = RUA.frameLoops[cam];
+  if (loop) {
+    loop.active = false;
+    if (loop.objectUrl) {
+      URL.revokeObjectURL(loop.objectUrl);
+      loop.objectUrl = null;
+    }
+    delete RUA.frameLoops[cam];
+  }
+  const spec = ruaDesiredCams().find(x => x.cam === cam) ||
+    {odin_rgb:{img:'odinRgbImg',badge:'liveOdinRgb'}, odin_depth:{img:'odinDepthImg',badge:'liveOdinDepth'}, wrist_rgb:{img:'wristRgbImg',badge:'liveWristRgb'}}[cam];
+  if (spec) {
+    if (clearImage) $(spec.img).removeAttribute('src');
+    ruaLiveBadge(spec.badge, 0, false);
+  }
+}
+function disconnectRuaStreams() {
+  RUA.streamKey = '';
+  for (const cam of ['odin_rgb', 'odin_depth', 'wrist_rgb']) stopRuaFrameLoop(cam, true);
+}
+async function ruaFrameLoop(spec, loop) {
+  const img = $(spec.img);
+  const times = [];
+  while (loop.active) {
+    const began = performance.now();
+    try {
+      const resp = await fetch('/api/rua/frame?cam=' + spec.cam + '&t=' + Date.now(), {cache:'no-store'});
+      if (!resp.ok) throw new Error('frame http ' + resp.status);
+      const blob = await resp.blob();
+      if (!loop.active) break;
+      const nextUrl = URL.createObjectURL(blob);
+      await new Promise(resolve => {
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = nextUrl;
+      });
+      if (!loop.active) {
+        URL.revokeObjectURL(nextUrl);
+        break;
+      }
+      if (loop.objectUrl) URL.revokeObjectURL(loop.objectUrl);
+      loop.objectUrl = nextUrl;
+      loop.errStreak = 0;
+      const now = performance.now();
+      times.push(now);
+      while (times.length && now - times[0] > 3000) times.shift();
+      ruaLiveBadge(spec.badge, times.length / 3.0, true);
+    } catch (e) {
+      loop.errStreak = (loop.errStreak || 0) + 1;
+      if (loop.errStreak >= 8) ruaLiveBadge(spec.badge, 0, false);
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+    const waitMs = Math.max(0, 100 - (performance.now() - began));
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+}
+function updateRuaStreams(force) {
+  if (RUA.workspace !== 'rua') { disconnectRuaStreams(); return; }
+  const rawOnline = !!(RUA.status && RUA.status.services && RUA.status.services.arm_sim && RUA.status.services.arm_sim.ok);
+  if (rawOnline) RUA.offlineStreak = 0; else RUA.offlineStreak = (RUA.offlineStreak || 0) + 1;
+  const online = rawOnline || (RUA.offlineStreak < 8);
+  const st = (RUA.status && RUA.status.state) || {};
+  const cm = st.camera_mode || 'odin_plus_wrist';
+  const key = online ? ('on-' + cm) : 'off';
+  const desired = online ? ruaDesiredCams() : [];
+  const alreadyRunning = desired.every(spec => RUA.frameLoops[spec.cam] && RUA.frameLoops[spec.cam].active);
+  if (!force && key === RUA.streamKey && alreadyRunning) return;
+  RUA.streamKey = key;
+  for (const cam of ['odin_rgb', 'odin_depth', 'wrist_rgb']) {
+    if (!desired.some(spec => spec.cam === cam)) stopRuaFrameLoop(cam, false);
+  }
+  if (!online) return;
+  for (const spec of desired) {
+    if (force && RUA.frameLoops[spec.cam]) stopRuaFrameLoop(spec.cam, false);
+    if (!RUA.frameLoops[spec.cam]) {
+      const loop = {active:true, objectUrl:null};
+      RUA.frameLoops[spec.cam] = loop;
+      ruaFrameLoop(spec, loop);
+    }
+  }
+}
+function partATable(partA) {
+  const rows = [];
+  Object.entries(partA || {}).forEach(([mode, poses]) => {
+    Object.entries(poses || {}).forEach(([pose, x]) => {
+      rows.push(`<tr><td>${esc(mode)}</td><td>${esc(pose)}</td><td>${x.mean_error_cm}</td><td>${x.mean_abs_z_error_cm}</td><td>${x.found_count}/4</td></tr>`);
+    });
+  });
+  return `<h2>3D 感知定位误差对比</h2><table><thead><tr><th>mode</th><th>pose</th><th>mean err cm</th><th>mean abs z cm</th><th>found</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+function benchmarkStatsTable(st) {
+  if (!st || !st.overall) return '';
+  const o = st.overall;
+  const pct = x => (Math.round((x || 0) * 1000 + 1e-9) / 10).toFixed(1) + '%';
+  const badges = `<div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0">
+    <span class="badge idle">已完成自主测试 ${o.completed_runs}</span>
+    <span class="badge ok">成功 ${o.successes}</span>
+    <span class="badge bad">失败 ${o.failures}</span>
+    <span class="badge ok">成功率 ${pct(o.success_rate)}</span>
+    <span class="badge ${o.failures ? 'bad' : 'idle'}">失败率 ${pct(o.failure_rate)}</span>
+    <span class="badge idle">手动中断 ${o.interrupted_runs}</span>
+    <button class="small" onclick="window.open('/api/rua/stats/export?fmt=csv','_blank')">导出 CSV</button>
+    <button class="small" onclick="window.open('/api/rua/stats/export?fmt=md','_blank')">导出 Markdown</button>
+  </div>`;
+  const modeRows = (st.by_task_mode || []).map(g =>
+    `<tr><td>${esc(g.task)}</td><td>${esc(g.camera_mode)}</td><td>${esc(g.depth_mode)}</td><td>${g.completed_runs}</td><td>${g.successes}</td><td>${g.failures}</td><td>${pct(g.success_rate)}</td><td>${pct(g.failure_rate)}</td><td>${g.avg_turns}</td><td>${g.avg_duration_s}</td><td>${g.avg_ok_turns}</td><td>${g.avg_ok_duration_s}</td></tr>`).join('');
+  const modeTable = `<table><thead><tr><th>场景</th><th>相机模式</th><th>深度模式</th><th>完成</th><th>成功</th><th>失败</th><th>成功率</th><th>失败率</th><th>平均轮数</th><th>平均耗时 s</th><th>成功平均轮数</th><th>成功平均耗时 s</th></tr></thead><tbody>${modeRows || '<tr><td colspan="12" class="muted">暂无数据</td></tr>'}</tbody></table>`;
+  const causes = Object.entries(st.failure_causes || {});
+  const maxc = Math.max(1, ...causes.map(x => x[1]));
+  const causeRows = causes.length ? causes.map(([cat, n]) =>
+    `<div class="row" style="margin:2px 0"><span style="width:150px">${esc(cat)}</span><span style="display:inline-block;height:10px;border-radius:3px;background:var(--bad,#c44);width:${Math.round(220 * n / maxc)}px"></span><span style="margin-left:6px">${n}</span></div>`).join('')
+    : '<span class="muted">暂无失败记录</span>';
+  return `<h2>自主运行成功率 / 失败率统计（开源基准数据）</h2>${badges}${modeTable}<h2 style="margin-top:10px">失败原因分布</h2>${causeRows}`;
+}
+function partBTable(partB) {
+  const rows = Object.entries(partB || {}).map(([mode, x]) =>
+    `<tr><td>${esc(mode)}</td><td><span class="badge ${x.success ? 'ok' : 'bad'}">${x.success ? 'success' : 'failed'}</span></td><td>${x.turns}</td><td>${x.duration_s}</td><td>${x.avg_turn_latency_s}</td><td>${x.total_prompt_tokens}/${x.total_completion_tokens}</td><td>${x.frames_recorded}</td></tr>`).join('');
+  return `<h2 style="margin-top:12px">Fast-RUA 闭环任务对比</h2><table><thead><tr><th>mode</th><th>结果</th><th>turns</th><th>总耗时 s</th><th>单轮延迟 s</th><th>tokens p/c</th><th>frames</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+let HDREC = {lastVideosFetch:0};
+function fmtElapsed(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+}
+async function hdIsaacStart() {
+  const r = await api('/api/record/video', {action:'start', crop:$('hdCropMode').value, fps:+$('hdFpsMode').value, crf:14});
+  toast(r.ok ? ('HD recording started: ' + (r.result && r.result.out || '')) : (r.error || r.result || 'start failed'));
+  pollHdRecorder(true);
+}
+async function hdIsaacStop() {
+  const r = await api('/api/record/video', {action:'stop'});
+  const res = r.result || {};
+  toast(r.ok ? `HD saved · ${res.size_mb || '-'} MB · ${res.duration_s || '-'} s` : (r.error || r.result || 'stop failed'));
+  HDREC.lastVideosFetch = 0;
+  pollHdRecorder(true);
+}
+async function hdOpenVideoDir() {
+  const v = await api('/api/rua/videos');
+  if (v.dir) openPath(v.dir); else toast(v.error || 'video dir unavailable');
+}
+async function pollHdRecorder(force) {
+  if (RUA.workspace !== 'rua') return;
+  const rec = await api('/api/recordings');
+  const v = (rec && rec.video) || {};
+  const active = !!v.pid;
+  $('hdRecDot').className = 'dot' + (active ? ' on' : '');
+  $('hdRecBadge').className = 'badge ' + (active ? 'bad' : 'idle');
+  $('hdRecText').textContent = active ? `REC · ${fmtElapsed((Date.now()/1000) - (v.started_ts || Date.now()/1000))} · HD` : 'idle';
+  $('hdIsaacStartBtn').disabled = active;
+  $('hdIsaacStopBtn').disabled = !active;
+  const now = Date.now() / 1000;
+  if (force || now - HDREC.lastVideosFetch > 6) {
+    HDREC.lastVideosFetch = now;
+    const vr = await api('/api/rua/videos');
+    const rows = (vr.videos || []).slice(0, 5).map(x =>
+      `<div class="row" style="margin:3px 0"><span style="flex:1;word-break:break-all">${esc(x.name)} · ${x.size_mb} MB · ${esc(x.mtime)}</span><button class="small" onclick="window.open('/api/rua/video?file=${encodeURIComponent(x.name)}','_blank')">下载 MP4</button></div>`).join('');
+    $('hdVideoList').innerHTML = rows || '<span class="muted">暂无 MP4</span>';
+  }
+}
+let WEBREC = {recorder:null, stream:null, chunks:[], startedAt:0};
+function webuiRecSet(active, text) {
+  $('webRecBadge').className = 'badge ' + (active ? 'bad' : 'idle');
+  $('webRecBadge').textContent = text || (active ? 'REC' : 'idle');
+  $('webRecStartBtn').disabled = active;
+  $('webRecStopBtn').disabled = !active;
+}
+async function webuiRecStart() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === 'undefined') {
+    return toast(LANG === 'zh' ? '当前浏览器不支持原生录屏' : 'This browser does not support screen capture');
+  }
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30}, audio:false});
+    const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+    WEBREC.chunks = [];
+    WEBREC.stream = stream;
+    WEBREC.startedAt = Date.now();
+    WEBREC.recorder = new MediaRecorder(stream, Object.assign({videoBitsPerSecond:8000000}, mime ? {mimeType:mime} : {}));
+    WEBREC.recorder.ondataavailable = e => { if (e.data && e.data.size) WEBREC.chunks.push(e.data); };
+    WEBREC.recorder.onstop = () => {
+      const blob = new Blob(WEBREC.chunks, {type:'video/webm'});
+      const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\..*/, '').replace('T','_');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'rua_webui_' + stamp + '.webm';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      webuiRecSet(false, 'idle');
+    };
+    const track = stream.getVideoTracks()[0];
+    if (track) track.onended = () => { if (WEBREC.recorder && WEBREC.recorder.state !== 'inactive') WEBREC.recorder.stop(); };
+    WEBREC.recorder.start(500);
+    webuiRecSet(true, 'REC · 00:00');
+  } catch (e) {
+    webuiRecSet(false, 'idle');
+    toast(LANG === 'zh' ? '录屏已取消或不可用: ' + (e && e.message || e) : 'Capture cancelled/unavailable: ' + (e && e.message || e));
+  }
+}
+function webuiRecStop() {
+  try {
+    if (WEBREC.recorder && WEBREC.recorder.state !== 'inactive') WEBREC.recorder.stop();
+    if (WEBREC.stream) WEBREC.stream.getTracks().forEach(tr => tr.stop());
+  } catch(e) { toast(String(e)); }
+}
+setInterval(() => {
+  if (WEBREC.recorder && WEBREC.recorder.state === 'recording') $('webRecBadge').textContent = 'REC · ' + fmtElapsed((Date.now() - WEBREC.startedAt) / 1000);
+}, 1000);
+
+async function pollRuaCompare() {
+  if (RUA.workspace !== 'rua') return;
+  const r = await api('/api/rua/compare');
+  const c = r.comparison || {};
+  const cmpHtml = (c.part_a || c.part_b) ? partATable(c.part_a) + partBTable(c.part_b) : '<span class="muted">暂无 comparison 数据</span>';
+  $('compareTables').innerHTML = benchmarkStatsTable(r.benchmark_stats) + cmpHtml;
+}
+async function pollRuaRecords() {
+  if (RUA.workspace !== 'rua') return;
+  const r = await api('/api/rua/records');
+  const rows = (r.records || []).slice(0, 15).map(x => {
+    const s = x.summary || {}, m = x.meta || {};
+    const mode = `${m.camera_mode || s.camera_mode || '-'}+${m.depth_mode || s.depth_mode || '-'}`;
+    const badge = s.success == null ? '<span class="badge idle">manual</span>' : `<span class="badge ${s.success ? 'ok' : 'bad'}">${s.success ? 'success' : 'failed'}</span>`;
+    const finalFile = x.has_final_snapshot ? 'final_snapshot.jpg' : 'odin_rgb.jpg';
+    return `<tr><td style="max-width:270px;word-break:break-all">${esc(x.run_id)}</td><td>${esc(mode)}</td><td>${badge}</td><td>${s.turns || '-'}/${s.steps || '-'}</td><td>${s.duration_s || '-'}</td><td>${x.frames || 0}</td>
+      <td><button class="small" onclick="ruaViewLog('${esc(x.run_id)}')">查看日志</button>
+      <button class="small" onclick="window.open('/api/rua/record_image?run_id=${encodeURIComponent(x.run_id)}&file=${encodeURIComponent(finalFile)}','_blank')">预览终帧</button></td></tr>`;
+  }).join('');
+  $('recordsTable').innerHTML = rows || '<tr><td colspan="7" class="muted">暂无记录</td></tr>';
+}
+function ruaViewLog(runId) { RUA.activeRun = runId; RUA.manualViewRun = true; pollRuaEpisodeLog(runId); switchWorkspace('rua'); }
+
 applyI18n();
 $('batchList').innerHTML = `<tr><td colspan="4" class="muted">${t('scanHint')}</td></tr>`;
+if (location.hash === '#rua') switchWorkspace('rua');
 pollStatus(); loadScenes(); pollTasks(); pollEvents();
 setInterval(pollStatus, 2500);
 setInterval(pollTasks, 3000);
 setInterval(pollEvents, 6000);
+setInterval(() => { if (RUA.workspace === 'rua') pollRuaStatus(); }, 1500);
+setInterval(() => { if (RUA.workspace === 'rua') pollRuaEpisodeLog(); }, 1800);
+setInterval(() => { if (RUA.workspace === 'rua') pollRuaRecords(); }, 8000);
+setInterval(() => { if (RUA.workspace === 'rua') pollHdRecorder(); }, 1500);
 </script>
 </body>
 </html>

@@ -14,37 +14,52 @@
 仅监听本机回环地址；命令均通过 docker CLI 与仓库内既有脚本执行。
 """
 import argparse
+import base64
+import copy
+import http.client
 import csv
+import struct
+import zlib
 import faulthandler
 import io
 import json
+import math
 import os
 import re
 import shlex
 import signal
+import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
+import urllib.request
 import zipfile
+
+import numpy as np
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 WEBUI_DIR = Path(__file__).resolve().parent
 REPO = WEBUI_DIR.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 RUNTIME = WEBUI_DIR / "runtime"
 RUNTIME.mkdir(exist_ok=True)
 EVENTS_FILE = RUNTIME / "events.jsonl"
 LAST_FILE = RUNTIME / "last_launch.json"
 RECORDS_FILE = RUNTIME / "recordings.json"
 TASKS_FILE = RUNTIME / "tasks.json"
-DATASET_DIR = Path(os.environ.get("DATASET_DIR", str(REPO / "dataset")))
-COMPOSE_RUN62 = os.environ.get("COMPOSE_RUN62", str(REPO / "docker" / "compose.isaac62.yml"))
+_DEFAULT_DATASET_DIR = REPO / "dataset"
+DATASET_DIR = Path(os.environ.get("DATASET_DIR", str(_DEFAULT_DATASET_DIR)))
+_DEFAULT_COMPOSE_RUN62 = REPO / "docker" / "compose.isaac62.yml"
+COMPOSE_RUN62 = os.environ.get("COMPOSE_RUN62") or str(_DEFAULT_COMPOSE_RUN62)
 COMPOSE_ROS2 = REPO / "docker" / "docker-compose.yml"
 SIM_CONTAINER = "isaac_nav_isaac62"
 ROS2_CONTAINER = "isaac_nav_ros2"
 ONS2_ROOT = os.environ.get("ONS2_ROOT", str(REPO.parent / "Odin-Nav-Stack2"))
-APP_VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").exists() else "0.2.0"
+APP_VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").exists() else "0.2.1"
 ALLOWED_FILE_ROOTS = [REPO, DATASET_DIR, Path.home(), Path.home() / "视频", Path.home() / "下载"]
 NAME_RE = re.compile(r"^[a-z0-9_]{2,40}$")
 
@@ -652,6 +667,52 @@ def _record_bag_locked(action, payload):
     return True, {"stopped": bag.get("name"), "out": bag.get("out")}
 
 
+VIDEO_DIR = Path.home() / "视频"
+
+
+def video_file_info(path):
+    path = Path(path)
+    info = {"path": str(path), "exists": path.exists()}
+    if not path.exists():
+        return info
+    info["size_bytes"] = path.stat().st_size
+    info["size_mb"] = round(path.stat().st_size / (1024 * 1024), 2)
+    try:
+        rc, out, _ = run_cmd([
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(path)
+        ], timeout=8)
+        if rc == 0 and out.strip():
+            info["duration_s"] = round(float(out.strip().splitlines()[0]), 3)
+    except Exception:
+        pass
+    return info
+
+
+def rua_videos_list(limit=30):
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for path in sorted(VIDEO_DIR.glob("*.mp4"), key=lambda x: x.stat().st_mtime, reverse=True)[:limit]:
+        st = path.stat()
+        rows.append({"name": path.name, "path": str(path), "size_mb": round(st.st_size / (1024 * 1024), 2),
+                     "mtime": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime))})
+    return {"ok": True, "videos": rows, "dir": str(VIDEO_DIR)}
+
+
+def rua_video_file(filename):
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    name = str(filename or "")
+    if not name or name != os.path.basename(name) or ".." in name or not name.lower().endswith(".mp4"):
+        raise ValueError("invalid video filename")
+    root = VIDEO_DIR.resolve()
+    path = (root / name).resolve()
+    if path.parent != root:
+        raise ValueError("invalid video path")
+    if not path.is_file():
+        raise FileNotFoundError(name)
+    return path.read_bytes()
+
+
 def record_video(action, payload):
     with RECORD_LOCK:
         return _record_video_locked(action, payload)
@@ -663,47 +724,67 @@ def _record_video_locked(action, payload):
     if action == "start":
         if vid.get("pid"):
             return False, "视频已在录制中"
-        name = payload.get("name") or time.strftime("video_%Y%m%d_%H%M%S")
+        name = payload.get("name") or time.strftime("rua_isaac_%Y%m%d_%H%M%S")
         if not NAME_RE.match(name):
             return False, "名称仅限小写字母/数字/下划线"
-        outdir = payload.get("out") or str(Path.home() / "视频")
+        outdir = payload.get("out") or str(VIDEO_DIR)
         try:
             outdir = str(safe_path(outdir, must_exist=False))
         except ValueError as e:
             return False, str(e)
         Path(outdir).mkdir(parents=True, exist_ok=True)
-        fps = str(payload.get("fps", 15))
+        try:
+            fps = min(30.0, max(10.0, float(payload.get("fps", 24))))
+        except Exception:
+            fps = 24.0
+        try:
+            crf = min(35, max(0, int(payload.get("crf", 14))))
+        except Exception:
+            crf = 14
+        crop = str(payload.get("crop") or "full").lower()
+        if crop not in ("full", "viewport"):
+            return False, "crop must be full or viewport"
         outfile = os.path.join(outdir, name + ".mp4")
         args = ["python3", str(REPO / "tools" / "record_window.py"),
-                "--out", outfile, "--fps", fps]
-        proc = subprocess.Popen(args, cwd=REPO, start_new_session=True,
+                "--out", outfile, "--fps", str(fps), "--crf", str(crf),
+                "--preset", str(payload.get("preset") or "fast"), "--crop", crop]
+        env = dict(os.environ)
+        env["DISPLAY"] = os.environ.get("DISPLAY", ":1")
+        env["XAUTHORITY"] = os.environ.get("XAUTHORITY", "/run/user/1000/gdm/Xauthority")
+        proc = subprocess.Popen(args, cwd=REPO, start_new_session=True, env=env,
                                 stdout=open(RUNTIME / "video_stdout.log", "a"),
                                 stderr=subprocess.STDOUT)
         recs["video"] = {"pid": proc.pid, "name": name, "out": outfile,
-                         "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+                         "started": time.strftime("%Y-%m-%d %H:%M:%S"), "started_ts": time.time(),
+                         "fps": fps, "crf": crf, "crop": crop}
         write_records(RECORDS_FILE, recs)
-        log_event("record", f"开始录制视频: {outfile}")
-        return True, {"pid": proc.pid, "out": outfile}
+        log_event("record", f"开始高清录制视频: {outfile} ({fps:g}fps crf{crf} {crop})")
+        return True, {"pid": proc.pid, "out": outfile, "fps": fps, "crf": crf, "crop": crop}
     pid = vid.get("pid")
     if not pid:
         return False, "当前没有正在录制的视频"
     try:
-        os.killpg(pid, signal.SIGINT)
+        os.kill(pid, signal.SIGINT)
     except ProcessLookupError:
         pass
-    deadline = time.time() + 5
+    deadline = time.time() + 8
     while time.time() < deadline and _pid_alive(pid):
-        time.sleep(0.5)
+        time.sleep(0.25)
     if _pid_alive(pid):
         try:
             os.killpg(pid, signal.SIGTERM)
         except (ProcessLookupError, PermissionError):
             pass
         time.sleep(0.5)
+    info = video_file_info(vid.get("out", ""))
+    elapsed = round(time.time() - float(vid.get("started_ts") or time.time()), 3)
+    result = {"stopped": vid.get("out"), "elapsed_s": elapsed,
+              "fps": vid.get("fps"), "crf": vid.get("crf"), "crop": vid.get("crop")}
+    result.update(info)
     recs["video"] = {}
     write_records(RECORDS_FILE, recs)
     log_event("record", f"停止录制视频: {vid.get('out')}")
-    return True, {"stopped": vid.get("out")}
+    return True, result
 
 
 # ------------------------------------------------------------------ conversion
@@ -905,7 +986,7 @@ def batch_worker(task, payload):
 
 def render_scene_config(name, usdz_name, pos_z, spawn):
     sx, sy = float(spawn[0]), float(spawn[1])
-    return f"""# 由 webui 生成 — Isaac Sim 6.2 场景配置（内部实验分支）
+    return f"""# 由 webui 生成 — Isaac Sim 6.2 场景配置
 simulation:
   headless: false
   auto_play: true
@@ -1104,6 +1185,788 @@ def scene_map_yaml(scene_name):
     return scene["map_yaml"]
 
 
+# ------------------------------------------------------------------ RUA arm / Odin1 API helpers
+
+RUA_RECORDS_DIR = RUNTIME / "rua_records"
+RUA_RECORDS_DIR.mkdir(parents=True, exist_ok=True)
+RUA_COMPOSE = REPO / "docker" / "compose.arm62.yml"
+RUA_PYTHON_BIN = os.environ.get("RUA_PYTHON") or sys.executable
+RUA_XAUTH = os.environ.get("XAUTHORITY") or ("/run/user/1000/gdm/Xauthority" if Path("/run/user/1000/gdm/Xauthority").is_file() else "")
+RUA_ARM = "http://127.0.0.1:18400"
+RUA_SAM3 = "http://127.0.0.1:18300"
+RUA_VLM = "http://127.0.0.1:18080"
+RUA_EPISODE = {"proc": None, "run_id": None, "task": None, "instruction": None,
+               "camera_mode": None, "depth_mode": None, "started": None}
+RUA_EPISODE_LOCK = threading.Lock()
+RUA_MANUAL = {"active": False, "run_id": None, "dir": None, "frames": 0,
+              "stop": threading.Event(), "thread": None, "started": None}
+RUA_MANUAL_LOCK = threading.Lock()
+
+
+def _rua_opener():
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def rua_http(url, payload=None, timeout=1.5):
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    with _rua_opener().open(req, timeout=timeout) as resp:
+        return resp.status, resp.read(), resp.headers.get("Content-Type", "")
+
+
+def rua_json(url, payload=None, timeout=1.5):
+    _status, body, _ctype = rua_http(url, payload=payload, timeout=timeout)
+    return json.loads(body.decode())
+
+
+_RUA_STATE_LOCK = threading.Lock()
+_RUA_STATE_INFLIGHT = {"on": False}
+_RUA_STATE_EVT = threading.Event()
+_RUA_LAST_STATE = {"data": None}
+_RUA_LAST_STATE_T = {"t": 0.0}
+_RUA_STATE_ERR = {"err": None}
+_RUA_FRAME_LOCK = threading.Lock()
+_RUA_LAST_JPEG = {}
+_RUA_LAST_JPEG_T = {}
+_RUA_FRAME_CAM_LOCKS = {}
+_RUA_LAST_FRAME_OK = [0.0]
+
+
+def _rua_state_fetcher():
+    try:
+        st = rua_json(RUA_ARM + "/state", timeout=15.0)
+        with _RUA_STATE_LOCK:
+            _RUA_LAST_STATE["data"] = st
+            _RUA_LAST_STATE_T["t"] = time.time()
+            _RUA_STATE_ERR["err"] = None
+    except Exception as exc:
+        with _RUA_STATE_LOCK:
+            _RUA_STATE_ERR["err"] = str(exc)[:180]
+    finally:
+        with _RUA_STATE_LOCK:
+            _RUA_STATE_INFLIGHT["on"] = False
+            _RUA_STATE_EVT.set()
+
+
+def _rua_get_arm_state(max_age=0.8, timeout=1.5):
+    """Single-flighted /state read: at most ONE upstream request in flight at any time;
+    callers share or receive the most recent cached copy instead of piling onto :18400."""
+    now = time.time()
+    with _RUA_STATE_LOCK:
+        last = _RUA_LAST_STATE["data"]
+        if last is not None and (now - _RUA_LAST_STATE_T["t"]) <= max_age:
+            return copy.deepcopy(last)
+        if not _RUA_STATE_INFLIGHT["on"]:
+            _RUA_STATE_INFLIGHT["on"] = True
+            _RUA_STATE_EVT.clear()
+            threading.Thread(target=_rua_state_fetcher, daemon=True).start()
+    if timeout and timeout > 0:
+        _RUA_STATE_EVT.wait(timeout)
+    with _RUA_STATE_LOCK:
+        if _RUA_LAST_STATE["data"] is not None:
+            return copy.deepcopy(_RUA_LAST_STATE["data"])
+    raise RuntimeError("arm state unavailable: %s" % (_RUA_STATE_ERR["err"] or "no data yet"))
+
+
+def _rua_get_frame(cam):
+    """65ms merge window per camera + stale-frame fallback (<10s) so transient upstream
+    stalls never surface as broken streams to the browser."""
+    now = time.time()
+    with _RUA_FRAME_LOCK:
+        j = _RUA_LAST_JPEG.get(cam)
+        t = _RUA_LAST_JPEG_T.get(cam, 0.0)
+        if j is not None and (now - t) <= 0.065:
+            return j
+        camlock = _RUA_FRAME_CAM_LOCKS.setdefault(cam, threading.Lock())
+    if camlock.acquire(blocking=False):
+        try:
+            try:
+                _st, body, _ct = rua_http(RUA_ARM + "/frame.jpg?cam=" + cam, timeout=8)
+                with _RUA_FRAME_LOCK:
+                    _RUA_LAST_JPEG[cam] = body
+                    _RUA_LAST_JPEG_T[cam] = time.time()
+                    _RUA_LAST_FRAME_OK[0] = time.time()
+                return body
+            except Exception:
+                with _RUA_FRAME_LOCK:
+                    j = _RUA_LAST_JPEG.get(cam)
+                    t = _RUA_LAST_JPEG_T.get(cam, 0.0)
+                    if j is not None and (time.time() - t) < 10:
+                        return j
+                raise
+        finally:
+            camlock.release()
+    deadline = time.time() + 0.5
+    while time.time() < deadline:
+        time.sleep(0.02)
+        with _RUA_FRAME_LOCK:
+            j = _RUA_LAST_JPEG.get(cam)
+            t = _RUA_LAST_JPEG_T.get(cam, 0.0)
+            if j is not None and (time.time() - t) <= 0.3:
+                return j
+    with _RUA_FRAME_LOCK:
+        j = _RUA_LAST_JPEG.get(cam)
+        t = _RUA_LAST_JPEG_T.get(cam, 0.0)
+        if j is not None and (time.time() - t) < 10:
+            return j
+    raise RuntimeError("frame unavailable")
+
+
+_RUA_LAST_PROBE_OK = {}
+
+
+def rua_probe(url, timeout=1.5):
+    try:
+        data = rua_json(url, timeout=timeout)
+        healthy = bool(data.get("ok", True))
+        if healthy:
+            _RUA_LAST_PROBE_OK[url] = time.time()
+        return {"ok": healthy, "health": data, "starting": bool(data.get("ok") is False)}
+    except Exception as exc:
+        last = _RUA_LAST_PROBE_OK.get(url, 0.0)
+        if last and (time.time() - last) < 8:
+            return {"ok": True, "starting": False, "degraded": True, "error": str(exc)[:180]}
+        return {"ok": False, "starting": False, "error": str(exc)[:180]}
+
+
+def rua_service_status():
+    arm_health = rua_probe(RUA_ARM + "/health", timeout=3.0)
+    if not arm_health.get("ok") and (time.time() - _RUA_LAST_FRAME_OK[0]) < 6:
+        arm_health["ok"] = True
+        arm_health["degraded"] = True
+        arm_health.pop("error", None)
+    state = None
+    if arm_health.get("ok"):
+        try:
+            state = _rua_get_arm_state(max_age=0.8, timeout=1.5)
+            state["gt_objects"] = state.get("object_positions") or {}
+        except Exception as exc:
+            state = {"error": str(exc)[:180]}
+    return {
+        "services": {
+            "arm_sim": arm_health,
+            "sam3": rua_probe(RUA_SAM3 + "/health"),
+            "vlm": rua_probe(RUA_VLM + "/health"),
+        },
+        "state": state,
+    }
+
+
+def rua_run_dir(run_id):
+    if not run_id or not re.match(r"^[A-Za-z0-9_.-]+$", str(run_id)):
+        raise ValueError("invalid run_id")
+    return (RUA_RECORDS_DIR / str(run_id)).resolve()
+
+
+def rua_tail(path, lines=80):
+    try:
+        text = Path(path).read_text(errors="replace")
+        return "\n".join(text.splitlines()[-lines:])
+    except Exception:
+        return ""
+
+
+def rua_episode_info():
+    with RUA_EPISODE_LOCK:
+        info = dict(RUA_EPISODE)
+        proc = info.get("proc")
+    running = bool(proc is not None and proc.poll() is None)
+    run_id = info.get("run_id")
+    turns_count = 0
+    success = None
+    end_reason = None
+    if run_id:
+        turns_file = RUA_RECORDS_DIR / run_id / "turns.jsonl"
+        summary_file = RUA_RECORDS_DIR / run_id / "summary.json"
+        try:
+            turns_count = len(turns_file.read_text().strip().splitlines()) if turns_file.exists() else 0
+        except Exception:
+            pass
+        try:
+            if summary_file.exists():
+                summary = json.loads(summary_file.read_text())
+                success = summary.get("success")
+                end_reason = summary.get("end_reason")
+        except Exception:
+            pass
+    return {"running": running, "run_id": run_id, "task": info.get("task"),
+            "instruction": info.get("instruction"), "camera_mode": info.get("camera_mode"),
+            "depth_mode": info.get("depth_mode"), "turns_count": turns_count,
+            "success": success, "end_reason": end_reason, "started": info.get("started")}
+
+
+def rua_status_payload():
+    base = rua_service_status()
+    arm = base.get("services", {}).get("arm_sim") or {}
+    if (arm.get("health") or {}).get("ok") is False:
+        arm["starting"] = True
+    with RUA_MANUAL_LOCK:
+        manual = {"active": bool(RUA_MANUAL["active"]), "run_id": RUA_MANUAL["run_id"],
+                  "frames": RUA_MANUAL["frames"], "dir": RUA_MANUAL["dir"]}
+    base["gpu"] = gpu_status()
+    base["episode"] = rua_episode_info()
+    base["manual_record"] = manual
+    return base
+
+
+def rua_find_pids(fragment):
+    rc, out, _ = run_cmd(["ps", "-eo", "pid=,args="], timeout=5)
+    pids = []
+    for line in out.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) != 2 or fragment not in parts[1] or "ps -eo" in parts[1]:
+            continue
+        cmd = parts[1]
+        if cmd.startswith("bash ") or "bash -c" in cmd:
+            continue
+        if "python" not in cmd.split()[0]:
+            continue
+        try:
+            pids.append(int(parts[0]))
+        except Exception:
+            pass
+    return pids
+
+
+def rua_wait_health(url, timeout_s=90):
+    end = time.time() + timeout_s
+    while time.time() < end:
+        try:
+            data = rua_json(url, timeout=1.5)
+            if data.get("ok"):
+                return True
+        except Exception:
+            pass
+        time.sleep(1.0)
+    return False
+
+
+def rua_arm_container_gui():
+    rc, out, _err = run_cmd(["docker", "inspect", "isaac_rua_arm62", "--format", "{{range .Config.Env}}{{println .}}{{end}}"], timeout=5)
+    if rc != 0:
+        return None
+    for line in out.splitlines():
+        if line == "RUN_ARGS=" or line == 'RUN_ARGS=""':
+            return True
+        if line.startswith("RUN_ARGS="):
+            return "--headless" not in line
+    return None
+
+
+def rua_stack(payload):
+    action = payload.get("action")
+    service = payload.get("service", "all")
+    if action not in ("start", "stop"):
+        raise ValueError("action must be start or stop")
+    if service not in ("all", "arm_sim", "sam3", "vlm"):
+        raise ValueError("unknown service")
+    result = {}
+    if action == "start":
+        # Launch all three service groups immediately and in parallel from the user's point of
+        # view: model servers are detached processes, compose returns after container creation,
+        # and readiness is reported by the normal 2s status poller rather than blocking here.
+        if service in ("all", "sam3"):
+            if rua_probe(RUA_SAM3 + "/health").get("ok") or rua_find_pids("sam3_hf_server.py"):
+                result["sam3"] = {"already": True, "pids": rua_find_pids("sam3_hf_server.py")}
+            else:
+                log = open("/tmp/rua_sam3_hf_server.log", "ab")
+                proc = subprocess.Popen([RUA_PYTHON_BIN, str(REPO / "r2s2r" / "rua" / "sam3_hf_server.py"), "--port", "18300"],
+                                        stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                        cwd=str(REPO), start_new_session=True)
+                result["sam3"] = {"starting": True, "pid": proc.pid}
+        if service in ("all", "vlm"):
+            if rua_probe(RUA_VLM + "/health").get("ok") or rua_find_pids("vlm_server.py"):
+                result["vlm"] = {"already": True, "pids": rua_find_pids("vlm_server.py")}
+            else:
+                log = open("/tmp/rua_vlm_server.log", "ab")
+                proc = subprocess.Popen([RUA_PYTHON_BIN, str(REPO / "r2s2r" / "rua" / "vlm_server.py"), "--port", "18080"],
+                                        stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                        cwd=str(REPO), start_new_session=True)
+                result["vlm"] = {"starting": True, "pid": proc.pid}
+        if service in ("all", "arm_sim"):
+            subprocess.run(["docker", "stop", SIM_CONTAINER], capture_output=True, timeout=5)
+            gui = bool(payload.get("gui"))
+            arm_probe = rua_probe(RUA_ARM + "/health")
+            current_gui = rua_arm_container_gui()
+            if arm_probe.get("ok") and current_gui is gui:
+                result["arm_sim"] = {"already": True, "gui": gui, "starting": False}
+            else:
+                env = {"RUN_ARGS": "" if gui else "--headless", "DISPLAY": ":1", "DATASET_DIR": str(DATASET_DIR)}
+                if RUA_XAUTH:
+                    env["XAUTHORITY"] = RUA_XAUTH
+                    env["XAUTH_FILE"] = RUA_XAUTH
+                if gui:
+                    subprocess.run(["xhost", "+local:docker"], capture_output=True, timeout=5,
+                                   env={**os.environ, "DISPLAY": ":1", "XAUTHORITY": RUA_XAUTH})
+                cmd = ["docker", "compose", "-p", "arm62", "-f", str(RUA_COMPOSE), "up", "-d"]
+                if gui or current_gui is not gui:
+                    cmd.append("--force-recreate")
+                rc, out, err = run_cmd(cmd, timeout=30, env=env)
+                result["arm_sim"] = {"rc": rc, "output": (out + err)[-500:], "gui": gui,
+                                     "starting": rc == 0}
+        # Give detached services only a very short chance to report ready; never hold the HTTP
+        # request open for model loading or Isaac startup.
+        all_ready = False
+        deadline = time.time() + 3.0
+        while time.time() < deadline:
+            checks = []
+            if service in ("all", "arm_sim"):
+                checks.append(rua_probe(RUA_ARM + "/health", timeout=0.6).get("ok"))
+            if service in ("all", "sam3"):
+                checks.append(rua_probe(RUA_SAM3 + "/health", timeout=0.6).get("ok"))
+            if service in ("all", "vlm"):
+                checks.append(rua_probe(RUA_VLM + "/health", timeout=0.6).get("ok"))
+            if checks and all(checks):
+                all_ready = True
+                break
+            time.sleep(0.25)
+        result["starting"] = not all_ready
+    else:
+        if service in ("all", "arm_sim"):
+            rc, out, err = run_cmd(["docker", "compose", "-p", "arm62", "-f", str(RUA_COMPOSE), "down"], timeout=40)
+            result["arm_sim"] = {"rc": rc, "output": (out + err)[-500:]}
+        if service in ("all", "sam3"):
+            pids = rua_find_pids("sam3_hf_server.py")
+            for pid in pids:
+                os.kill(pid, signal.SIGTERM)
+            result["sam3"] = {"stopped": pids}
+        if service in ("all", "vlm"):
+            pids = rua_find_pids("vlm_server.py")
+            for pid in pids:
+                os.kill(pid, signal.SIGTERM)
+            result["vlm"] = {"stopped": pids}
+    log_event("rua_stack", f"RUA {action} {service}", {"result": result})
+    return {"ok": True, "result": result, "status": rua_status_payload()}
+
+
+def rua_config(payload):
+    body = {}
+    if payload.get("camera_mode") is not None:
+        if payload["camera_mode"] not in ("single_odin", "odin_plus_wrist", "dual_odin"):
+            raise ValueError("invalid camera_mode")
+        body["camera_mode"] = payload["camera_mode"]
+    if payload.get("depth_mode") is not None:
+        if payload["depth_mode"] not in ("mesh_depth", "lidar_depth"):
+            raise ValueError("invalid depth_mode")
+        body["depth_mode"] = payload["depth_mode"]
+    if payload.get("pose_source") is not None:
+        if payload["pose_source"] not in ("odin_pose", "arm_fk"):
+            raise ValueError("invalid pose_source")
+        body["pose_source"] = payload["pose_source"]
+    if not body:
+        raise ValueError("empty config")
+    out = rua_json(RUA_ARM + "/config", payload=body, timeout=5)
+    log_event("rua_config", f"RUA 配置 {body}")
+    return {"ok": True, "config": out}
+
+
+def rua_arm(payload):
+    op = payload.get("op")
+    if op == "home":
+        return {"ok": True, "result": rua_json(RUA_ARM + "/home", payload={}, timeout=180)}
+    if op == "reset":
+        task = payload.get("task", "real_table")
+        if task not in ("pick_place", "color_sort", "drawer_sort", "real_table"):
+            raise ValueError("invalid task")
+        out = rua_json(RUA_ARM + "/reset", payload={"task": task}, timeout=60)
+        home = rua_json(RUA_ARM + "/home", payload={}, timeout=180)
+        with RUA_EPISODE_LOCK:
+            _proc = RUA_EPISODE.get("proc")
+            if not (_proc is not None and _proc.poll() is None):
+                RUA_EPISODE["run_id"] = None
+                RUA_EPISODE["instruction"] = None
+        out["home"] = home.get("result", home)
+        out["state"] = (home.get("result") or {}).get("state") or out.get("state")
+        return {"ok": True, "result": out}
+    if op == "gripper":
+        opening = payload.get("opening", "open")
+        return {"ok": True, "result": rua_json(RUA_ARM + "/gripper", payload={"opening": opening}, timeout=60)}
+    if op == "nudge":
+        st = rua_json(RUA_ARM + "/state", timeout=3)
+        xyz = list(st["tcp_xyz"])
+        dxyz = [float(payload.get("dx", 0.0)), float(payload.get("dy", 0.0)), float(payload.get("dz", 0.0))]
+        xyz = [xyz[i] + dxyz[i] for i in range(3)]
+        xyz[0] = min(max(xyz[0], 0.18), 0.75)
+        xyz[1] = min(max(xyz[1], -0.40), 0.40)
+        xyz[2] = min(max(xyz[2], 0.04), 0.65)
+        out = rua_json(RUA_ARM + "/goto", payload={"xyz": xyz, "pitch": 90, "yaw": 180, "roll": 0}, timeout=120)
+        return {"ok": True, "result": out, "target": xyz}
+    if op == "measure_test":
+        return rua_measure_test()
+    raise ValueError("unknown arm op")
+
+
+def rua_measure_test():
+    st = rua_json(RUA_ARM + "/state", timeout=3)
+    camera_mode = st.get("camera_mode", "single_odin")
+    depth_mode = st.get("depth_mode", "mesh_depth")
+    pose_source = st.get("pose_source", "odin_pose")
+    script = r'''
+import json, sys
+sys.path.insert(0, r''' + repr(str(REPO)) + r''')
+import numpy as np
+from r2s2r.rua.adapter import Real2SimHost
+from r2s2r.rua.benchmark_odin import measure_one, OBJECTS
+st = json.loads(open("/tmp/rua_measure_state.json").read())
+host = Real2SimHost("http://127.0.0.1:18400", "http://127.0.0.1:18300", "measure test",
+                    camera_mode=st["camera_mode"], depth_mode=st["depth_mode"], pose_source=st.get("pose_source", "odin_pose"), step_limit=200)
+rows = {}
+try:
+    gt = st.get("object_positions") or {}
+    for text, key in st.get("measure_objects", OBJECTS):
+        meas = measure_one(host, text)
+        row = dict(meas)
+        if meas.get("found") and meas.get("center") and key in gt:
+            err = np.asarray(meas["center"], dtype=float) - np.asarray(gt[key], dtype=float)
+            row["error_cm"] = round(float(np.linalg.norm(err) * 100.0), 2)
+            row["z_error_cm"] = round(float(err[2] * 100.0), 2)
+            row["gt"] = gt[key]
+        else:
+            row["error_cm"] = None; row["z_error_cm"] = None; row["gt"] = gt.get(key)
+        rows[key] = row
+finally:
+    host.close()
+print(json.dumps({"objects": rows}))
+'''
+    measure_objects = (("blue cube", "blue_cube"), ("green cube", "green_cube"), ("red box", "real_red_box")) \
+        if st.get("task") == "real_table" else (("red cube", "red_cube"), ("blue cube", "blue_cube"),
+                                                   ("green cube", "green_cube"), ("black tray", "tray"))
+    tmp = Path("/tmp/rua_measure_state.json")
+    tmp.write_text(json.dumps({"camera_mode": camera_mode, "depth_mode": depth_mode, "pose_source": pose_source,
+                               "measure_objects": measure_objects,
+                               "object_positions": st.get("object_positions") or {}}))
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
+    p = subprocess.run([RUA_PYTHON_BIN, "-c", script], capture_output=True, text=True,
+                       timeout=150, cwd=str(REPO), env=env)
+    if p.returncode != 0:
+        raise RuntimeError("measure_test failed: " + (p.stderr or p.stdout)[-500:])
+    data = json.loads(p.stdout.strip().splitlines()[-1])
+    errors = [r["error_cm"] for r in data["objects"].values() if r.get("error_cm") is not None]
+    data["mean_error_cm"] = round(sum(errors) / len(errors), 2) if errors else None
+    data["camera_mode"] = camera_mode
+    data["depth_mode"] = depth_mode
+    data["pose_source"] = pose_source
+    log_event("rua_measure", f"测距检验 mean={data['mean_error_cm']}cm")
+    return {"ok": True, "result": data}
+
+
+def write_npy_float32(path, raw, width, height):
+    header = "{'descr': '<f4', 'fortran_order': False, 'shape': (%d, %d), }" % (int(height), int(width))
+    pad = 16 - ((10 + len(header) + 1) % 16)
+    header = header + " " * pad + "\n"
+    with open(path, "wb") as f:
+        f.write(b"\x93NUMPY\x01\x00")
+        f.write(struct.pack("<H", len(header)))
+        f.write(header.encode())
+        f.write(raw)
+
+
+def rua_decode_observation(obs, run_dir):
+    import base64 as _b64
+    import zlib as _zlib
+    idx = 1
+    states_file = run_dir / "states.jsonl"
+    if states_file.exists() and states_file.stat().st_size:
+        idx = len(states_file.read_text().strip().splitlines()) + 1
+    frames = run_dir / "frames"
+    frames.mkdir(exist_ok=True)
+    state = obs.get("state") or {}
+    row = {"step": idx, "ts": time.time(), "tcp_xyz": state.get("tcp_xyz"),
+           "joints": state.get("joints"), "gripper": state.get("gripper"),
+           "gt_objects": obs.get("gt_objects"), "task_success": state.get("success"),
+           "sim_step": state.get("step")}
+    for cam, pack in (("odin", obs), ("wrist", obs.get("wrist"))):
+        if not pack or not pack.get("jpeg_b64"):
+            continue
+        rgb_name = f"step_{idx:04d}_{cam}_rgb.jpg"
+        (frames / rgb_name).write_bytes(_b64.b64decode(pack["jpeg_b64"]))
+        if cam == "odin":
+            raw = _zlib.decompress(_b64.b64decode(pack["depth_zlib_b64"]))
+            depth_name = f"step_{idx:04d}_odin_depth.npy"
+            write_npy_float32(frames / depth_name, raw, int(pack["w"]), int(pack["h"]))
+            row["odin_rgb"] = "frames/" + rgb_name
+            row["odin_depth"] = "frames/" + depth_name
+            if idx == 1:
+                (run_dir / "odin_rgb.jpg").write_bytes(_b64.b64decode(pack["jpeg_b64"]))
+                write_npy_float32(run_dir / "odin_depth.npy", raw, int(pack["w"]), int(pack["h"]))
+        else:
+            row["wrist_rgb"] = "frames/" + rgb_name
+            if idx == 1:
+                (run_dir / "wrist_rgb.jpg").write_bytes(_b64.b64decode(pack["jpeg_b64"]))
+    with states_file.open("a") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return idx
+
+
+def rua_observe_current():
+    st = rua_json(RUA_ARM + "/state", timeout=3)
+    camera_mode = st.get("camera_mode", "single_odin")
+    depth_mode = st.get("depth_mode", "mesh_depth")
+    obs = rua_json(RUA_ARM + f"/observe?camera_mode={camera_mode}&depth_mode={depth_mode}", timeout=20)
+    return obs, camera_mode, depth_mode
+
+
+def rua_prepare_manual_dir(prefix="manual"):
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    run_id = f"{prefix}_{ts}"
+    run_dir = RUA_RECORDS_DIR / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "states.jsonl").touch()
+    return run_id, run_dir
+
+
+def rua_write_manual_meta(run_dir, run_id, obs, camera_mode, depth_mode, continuous=False):
+    meta = {"run_id": run_id, "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "task": (obs.get("state") or {}).get("task"), "instruction": "manual recording",
+            "camera_mode": camera_mode, "depth_mode": depth_mode, "model": "manual",
+            "continuous": continuous,
+            "odin_intrinsics": {"K": obs.get("K"), "w": obs.get("w"), "h": obs.get("h")},
+            "odin_extrinsics": {"T_base_cam_cv": obs.get("T_base_cam_cv")}}
+    (run_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+
+
+def rua_manual_snapshot():
+    run_id, run_dir = rua_prepare_manual_dir()
+    obs, camera_mode, depth_mode = rua_observe_current()
+    rua_write_manual_meta(run_dir, run_id, obs, camera_mode, depth_mode, continuous=False)
+    idx = rua_decode_observation(obs, run_dir)
+    summary = {"run_id": run_id, "success": None, "frames_recorded": idx,
+               "camera_mode": camera_mode, "depth_mode": depth_mode,
+               "end_reason": "snapshot", "duration_s": 0.0,
+               "final_snapshot": str(run_dir / "odin_rgb.jpg")}
+    (run_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2))
+    log_event("rua_record", f"单帧抓拍 {run_id}")
+    return {"ok": True, "run_id": run_id, "frames": idx, "dir": str(run_dir)}
+
+
+def rua_manual_worker(run_dir):
+    while not RUA_MANUAL["stop"].is_set():
+        try:
+            obs, camera_mode, depth_mode = rua_observe_current()
+            idx = rua_decode_observation(obs, run_dir)
+            with RUA_MANUAL_LOCK:
+                RUA_MANUAL["frames"] = idx
+                if idx == 1:
+                    rua_write_manual_meta(run_dir, RUA_MANUAL["run_id"], obs, camera_mode, depth_mode, continuous=True)
+        except Exception as exc:
+            print(f"[rua manual record] {exc}", flush=True)
+        RUA_MANUAL["stop"].wait(0.5)
+
+
+def rua_manual_start():
+    with RUA_MANUAL_LOCK:
+        if RUA_MANUAL["active"]:
+            return {"ok": True, "run_id": RUA_MANUAL["run_id"], "frames": RUA_MANUAL["frames"],
+                    "dir": RUA_MANUAL["dir"], "already": True}
+        run_id, run_dir = rua_prepare_manual_dir()
+        RUA_MANUAL.update({"active": True, "run_id": run_id, "dir": str(run_dir), "frames": 0,
+                           "started": time.time()})
+        RUA_MANUAL["stop"].clear()
+        thread = threading.Thread(target=rua_manual_worker, args=(run_dir,), daemon=True)
+        RUA_MANUAL["thread"] = thread
+        thread.start()
+    log_event("rua_record", f"开始连续录制 {run_id}")
+    return {"ok": True, "run_id": run_id, "frames": 0, "dir": str(run_dir)}
+
+
+def rua_manual_stop():
+    with RUA_MANUAL_LOCK:
+        run_id = RUA_MANUAL["run_id"]
+        run_dir = Path(RUA_MANUAL["dir"]) if RUA_MANUAL["dir"] else None
+        frames = RUA_MANUAL["frames"]
+        started = RUA_MANUAL["started"] or time.time()
+        RUA_MANUAL["stop"].set()
+        thread = RUA_MANUAL["thread"]
+    if thread:
+        thread.join(timeout=3)
+    with RUA_MANUAL_LOCK:
+        active = RUA_MANUAL["active"]
+        RUA_MANUAL["active"] = False
+    if not run_id or run_dir is None:
+        return {"ok": False, "error": "no active manual recording"}
+    duration = round(time.time() - started, 3)
+    summary = {"run_id": run_id, "success": None, "frames_recorded": frames,
+               "end_reason": "manual_stop", "duration_s": duration,
+               "final_snapshot": str(run_dir / "odin_rgb.jpg") if (run_dir / "odin_rgb.jpg").exists() else None}
+    (run_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2))
+    log_event("rua_record", f"停止连续录制 {run_id} frames={frames}")
+    return {"ok": True, "run_id": run_id, "frames": frames, "dir": str(run_dir), "was_active": active}
+
+
+def rua_record(payload):
+    action = payload.get("action")
+    if action == "snapshot":
+        return rua_manual_snapshot()
+    if action == "start":
+        return rua_manual_start()
+    if action == "stop":
+        return rua_manual_stop()
+    raise ValueError("action must be snapshot/start/stop")
+
+
+def rua_episode_start(payload):
+    with RUA_EPISODE_LOCK:
+        proc = RUA_EPISODE.get("proc")
+        if proc is not None and proc.poll() is None:
+            raise ValueError("episode already running")
+        instruction = str(payload.get("instruction") or "Put the blue cube into the red box")
+        task = str(payload.get("task") or "real_table")
+        camera_mode = str(payload.get("camera_mode") or "single_odin")
+        depth_mode = str(payload.get("depth_mode") or "mesh_depth")
+        pose_source = str(payload.get("pose_source") or "odin_pose")
+        if camera_mode == "dual_odin":
+            camera_mode = "odin_plus_wrist"
+        if camera_mode not in ("single_odin", "odin_plus_wrist"):
+            raise ValueError("invalid camera_mode")
+        if depth_mode not in ("mesh_depth", "lidar_depth"):
+            raise ValueError("invalid depth_mode")
+        if pose_source not in ("odin_pose", "arm_fk"):
+            raise ValueError("invalid pose_source")
+        run_id = str(payload.get("run_id") or time.strftime(f"%Y%m%d_%H%M%S_webui_{camera_mode}_{depth_mode}"))
+        run_dir = RUA_RECORDS_DIR / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+        log_path = run_dir / "runner.log"
+        cmd = [RUA_PYTHON_BIN, "-m", "r2s2r.rua.runner", "--task", task, "--instruction", instruction,
+               "--camera-mode", camera_mode, "--depth-mode", depth_mode, "--pose-source", pose_source,
+               "--max-turns", str(int(payload.get("max_turns", 10))),
+               "--vlm-url", str(payload.get("vlm_url") or RUA_VLM + "/v1"),
+               "--model", str(payload.get("model") or "fast-rua-4b"),
+               "--api-key", str(payload.get("api_key") or "dummy"),
+               "--records-dir", str(RUA_RECORDS_DIR), "--run-id", run_id]
+        if bool(payload.get("reset")):
+            cmd.append("--reset")
+        logf = open(log_path, "ab")
+        proc = subprocess.Popen(cmd, cwd=str(REPO), stdin=subprocess.DEVNULL, stdout=logf,
+                                stderr=subprocess.STDOUT, start_new_session=True)
+        RUA_EPISODE.update({"proc": proc, "run_id": run_id, "task": task, "instruction": instruction,
+                            "camera_mode": camera_mode, "depth_mode": depth_mode, "pose_source": pose_source, "started": time.time()})
+    log_event("rua_episode", f"启动 RUA episode {run_id}")
+    return {"ok": True, "run_id": run_id, "pid": proc.pid}
+
+
+def rua_episode_stop():
+    with RUA_EPISODE_LOCK:
+        proc = RUA_EPISODE.get("proc")
+    if proc is None or proc.poll() is not None:
+        return {"ok": True, "stopped": False}
+    proc.send_signal(signal.SIGTERM)
+    log_event("rua_episode", "停止 RUA episode")
+    return {"ok": True, "stopped": True}
+
+
+def rua_episode_log(run_id=None):
+    info = rua_episode_info()
+    run_id = run_id or info.get("run_id")
+    if not run_id:
+        return {"run_id": None, "running": False, "turns": [], "summary": None, "log_tail": ""}
+    run_dir = rua_run_dir(run_id)
+    turns = []
+    tf = run_dir / "turns.jsonl"
+    if tf.exists():
+        for line in tf.read_text(errors="replace").splitlines():
+            try:
+                turns.append(json.loads(line))
+            except Exception:
+                pass
+    summary = None
+    sf = run_dir / "summary.json"
+    if sf.exists():
+        try:
+            summary = json.loads(sf.read_text())
+        except Exception:
+            pass
+    instruction = (summary or {}).get("instruction") or ""
+    mf = run_dir / "meta.json"
+    if mf.exists():
+        try:
+            instruction = instruction or str(json.loads(mf.read_text()).get("instruction") or "")
+        except Exception:
+            pass
+    return {"run_id": run_id, "running": bool(info.get("run_id") == run_id and info.get("running")),
+            "instruction": instruction,
+            "turns": turns, "summary": summary, "log_tail": rua_tail(run_dir / "runner.log", 80)}
+
+
+def rua_records_list():
+    rows = []
+    for d in RUA_RECORDS_DIR.iterdir() if RUA_RECORDS_DIR.exists() else []:
+        if not d.is_dir():
+            continue
+        meta = {}
+        summary = {}
+        try:
+            if (d / "meta.json").exists():
+                meta = json.loads((d / "meta.json").read_text())
+            if (d / "summary.json").exists():
+                summary = json.loads((d / "summary.json").read_text())
+        except Exception:
+            pass
+        frames_dir = d / "frames"
+        frames = len(list(frames_dir.glob("step_*_odin_rgb.jpg"))) if frames_dir.exists() else 0
+        rows.append({"run_id": d.name, "meta": meta, "summary": summary,
+                     "frames": frames or summary.get("frames_recorded") or 0,
+                     "has_final_snapshot": (d / "final_snapshot.jpg").exists(),
+                     "mtime": d.stat().st_mtime})
+    rows.sort(key=lambda r: r.get("mtime", 0), reverse=True)
+    return {"records": rows}
+
+
+def rua_compare_payload():
+    out = {"comparison": None, "aggregate": {}}
+    comp_file = RUA_RECORDS_DIR / "odin_comparison.json"
+    if comp_file.exists():
+        try:
+            out["comparison"] = json.loads(comp_file.read_text())
+        except Exception:
+            pass
+    groups = {}
+    for rec in rua_records_list()["records"]:
+        summary = rec.get("summary") or {}
+        if not summary or summary.get("success") is None:
+            continue
+        key = f"{summary.get('camera_mode') or (rec.get('meta') or {}).get('camera_mode')}+{(summary.get('depth_mode') or (rec.get('meta') or {}).get('depth_mode'))}"
+        g = groups.setdefault(key, {"runs": 0, "successes": 0, "turns": [], "durations": [], "latencies": []})
+        g["runs"] += 1
+        g["successes"] += 1 if summary.get("success") else 0
+        for dst, src in (("turns", "turns"), ("durations", "duration_s"), ("latencies", "avg_turn_latency_s")):
+            if summary.get(src) is not None:
+                g[dst].append(float(summary[src]))
+    for key, g in groups.items():
+        g["success_rate"] = round(g["successes"] / g["runs"], 3) if g["runs"] else None
+        for name in ("turns", "durations", "latencies"):
+            g["avg_" + name] = round(sum(g[name]) / len(g[name]), 3) if g[name] else None
+        g.pop("turns", None); g.pop("durations", None); g.pop("latencies", None)
+    out["aggregate"] = groups
+    try:
+        from r2s2r.rua.stats import write_benchmark_stats
+        out["benchmark_stats"] = write_benchmark_stats(RUA_RECORDS_DIR)
+    except Exception:
+        out["benchmark_stats"] = None
+    return out
+
+
+def rua_record_image(query):
+    run_id = query.get("run_id", "")
+    filename = query.get("file", "")
+    if not filename or ".." in filename or filename.startswith("/"):
+        raise PermissionError("invalid file")
+    run_dir = rua_run_dir(run_id)
+    if not str(run_dir).startswith(str(RUA_RECORDS_DIR.resolve())):
+        raise PermissionError("invalid run")
+    path = (run_dir / filename).resolve()
+    if not str(path).startswith(str(run_dir)) or not path.exists() or not path.is_file():
+        raise PermissionError("file outside record")
+    if path.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+        raise PermissionError("only jpg/png")
+    ctype = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
+    return path.read_bytes(), ctype
+
+
 # ------------------------------------------------------------------ HTTP API
 
 class Handler(BaseHTTPRequestHandler):
@@ -1112,11 +1975,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, obj, code=200, ctype="application/json; charset=utf-8"):
+    def _send(self, obj, code=200, ctype="application/json; charset=utf-8", headers=None):
         body = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        for hk, hv in (headers or {}).items():
+            self.send_header(hk, hv)
         self.end_headers()
         self.wfile.write(body)
 
@@ -1182,6 +2047,84 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(get_odom() or {})
             elif path == "/api/mission/status":
                 self._send(get_mission_status())
+            elif path == "/api/rua/status":
+                self._send(rua_status_payload())
+            elif path == "/api/rua/frame":
+                cam = query.get("cam", "odin_rgb")
+                if cam not in ("odin_rgb", "odin_depth", "wrist_rgb"):
+                    raise ValueError("invalid cam")
+                body = _rua_get_frame(cam)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                self.send_header("Pragma", "no-cache")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif path == "/api/rua/stream":
+                cam = query.get("cam", "odin_rgb")
+                if cam not in ("odin_rgb", "odin_depth", "wrist_rgb"):
+                    raise ValueError("invalid cam")
+                conn = None
+                try:
+                    conn = http.client.HTTPConnection("127.0.0.1", 18400, timeout=30)
+                    conn.request("GET", "/stream.mjpeg?cam=" + cam)
+                    resp = conn.getresponse()
+                    if resp.status != 200:
+                        raise RuntimeError("upstream stream status %s" % resp.status)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    while True:
+                        chunk = resp.read1(8192) if hasattr(resp, "read1") else resp.read(8192)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, socket.error, http.client.HTTPException):
+                    pass
+                finally:
+                    self.close_connection = True
+                    if conn is not None:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+            elif path == "/api/rua/episode/log":
+                self._send(rua_episode_log(query.get("run_id")))
+            elif path == "/api/rua/records":
+                self._send(rua_records_list())
+            elif path == "/api/rua/compare":
+                self._send(rua_compare_payload())
+            elif path == "/api/rua/stats":
+                from r2s2r.rua.stats import write_benchmark_stats
+                self._send(write_benchmark_stats(RUA_RECORDS_DIR))
+            elif path == "/api/rua/stats/export":
+                from r2s2r.rua.stats import write_benchmark_stats
+                write_benchmark_stats(RUA_RECORDS_DIR)
+                fmt = query.get("fmt", "json")
+                names = {"csv": ("benchmark_stats.csv", "text/csv; charset=utf-8", "csv"),
+                         "md": ("benchmark_stats.md", "text/markdown; charset=utf-8", "md"),
+                         "json": ("benchmark_stats.json", "application/json; charset=utf-8", "json")}
+                if fmt not in names:
+                    self._send_error("fmt must be csv, md or json")
+                else:
+                    fname, ctype, ext = names[fmt]
+                    fpath = RUA_RECORDS_DIR / fname
+                    if not fpath.exists():
+                        self._send_error("stats file missing", 404)
+                    else:
+                        self._send(fpath.read_bytes(), ctype=ctype,
+                                   headers={"Content-Disposition": f'attachment; filename="rua_benchmark_stats.{ext}"'})
+            elif path == "/api/rua/videos":
+                self._send(rua_videos_list())
+            elif path == "/api/rua/video":
+                self._send(rua_video_file(query.get("file", "")), ctype="video/mp4")
+            elif path == "/api/rua/record_image":
+                body, ctype = rua_record_image(query)
+                self._send(body, ctype=ctype)
             elif path == "/api/scan":
                 self._send(scan_convert_sets(query.get("root", "")))
             else:
@@ -1231,6 +2174,18 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/open":
                 target = open_path(payload.get("path", ""))
                 self._send({"ok": True, "path": target})
+            elif path == "/api/rua/stack":
+                self._send(rua_stack(payload))
+            elif path == "/api/rua/config":
+                self._send(rua_config(payload))
+            elif path == "/api/rua/arm":
+                self._send(rua_arm(payload))
+            elif path == "/api/rua/record":
+                self._send(rua_record(payload))
+            elif path == "/api/rua/episode/start":
+                self._send(rua_episode_start(payload))
+            elif path == "/api/rua/episode/stop":
+                self._send(rua_episode_stop())
             elif path == "/api/mission/start":
                 wps = payload.get("waypoints") or []
                 log_event("mission_start",

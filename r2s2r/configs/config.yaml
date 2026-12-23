@@ -27,9 +27,7 @@ simulation:
 scene:
   environment:
     enabled: true
-    usdz_path: "/dataset/tunnel1.usdz"
-    # usdz_path: "~/dataset/isaac/playground02/usdz/scene_final.usdz"
-    # usdz_path: "~/dataset/q9000/third_floor/usdz/scene_final.usdz"
+    usdz_path: "/dataset/inspection_rm_v2_gaussroot.usdz"
     position: [0.0, -0.0, 0.0]
     orientation: [0.0, 0.0, 0.0]
     scale: [1.0, 1.0, 1.0]

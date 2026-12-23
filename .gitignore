@@ -52,3 +52,6 @@ hang_logs/
 integrations/ons2/color_luts/*.npz
 .pydeps-scene/
 .lut_cache/
+
+# WebUI runtime recordings, logs, and local spatial-memory state
+webui/runtime/

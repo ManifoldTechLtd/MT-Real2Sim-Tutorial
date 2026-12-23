@@ -1,7 +1,6 @@
 # ========================================
-# Isaac Real2Sim2Real — RM 巡检场地 (inspectionMap rm) — Isaac Sim 6.2 实验配置
+# Isaac Real2Sim2Real — RM 巡检场地 (inspectionMap rm) — Isaac Sim 6.2 配置
 # ========================================
-# 内部实验分支 experiment/isaac-6.2 专用，不随 release 发布。
 # 与 5.1 go2_inspection_rm.yaml 的差异:
 #   - 6.2 要求 USDZ 以 gauss.usda 为根层 (inspection_rm_v2_gaussroot.usdz)
 #   - 固定 DLAA (aa/op=4)，render_hz 25 (RT2 下每帧 8 物理步)

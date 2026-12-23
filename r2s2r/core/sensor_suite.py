@@ -186,14 +186,14 @@ def create_camera_writer(render_product):
     return writer
 
 
-def create_camera_depth_writer(render_product):
+def create_camera_depth_writer(render_product, depth_mode="distance_to_camera"):
     """Cache only the latest depth frame (meters, float32) and its simulation stamp."""
     import omni.replicator.core as rep
 
     class CameraDepthWriter(rep.Writer):
         def __init__(self):
             self.annotators = [
-                rep.AnnotatorRegistry.get_annotator('distance_to_camera', device='cpu'),
+                rep.AnnotatorRegistry.get_annotator(depth_mode, device='cpu'),
                 rep.AnnotatorRegistry.get_annotator('IsaacReadSimulationTime',
                     init_params={'resetOnStop': True}),
             ]
@@ -201,10 +201,10 @@ def create_camera_depth_writer(render_product):
 
         def write(self, data):
             try:
-                depth = data.get('distance_to_camera')
+                depth = data.get(depth_mode)
                 if depth is None:
                     # 某些版本 annotator 输出键名不同, 记录键名便于诊断
-                    self.latest = {'error': f"no distance_to_camera; keys={sorted(data.keys())}"}
+                    self.latest = {'error': f"no {depth_mode}; keys={sorted(data.keys())}"}
                     return
                 stamp = 0.0
                 sim_time = data.get('IsaacReadSimulationTime')
@@ -239,7 +239,7 @@ class SensorSuite:
     def __init__(self, calibration_dir: str, parent_prim_path: str,
                  sim_z_offset: float = 0.0, camera_render_scale: float = 1.0,
                  camera_clip_near: float = 0.05, camera_clip_far: float = 1000.0,
-                 camera_depth: bool = False):
+                 camera_depth: bool = False, camera_depth_mode: str = "distance_to_camera"):
         """
         Args:
             calibration_dir: calibration/ 目录的绝对路径
@@ -266,6 +266,7 @@ class SensorSuite:
         self._camera_render_products = {}
         self._camera_intrinsics = {}
         self._camera_depth = bool(camera_depth)
+        self._camera_depth_mode = str(camera_depth_mode)
         self._camera_depth_writers = {}
         # 传感器配置字典 (解析后)
         self._sensor_configs = {}
@@ -446,7 +447,7 @@ class SensorSuite:
                 if self._camera_depth:
                     if name in self._camera_depth_writers:
                         self._camera_depth_writers.pop(name).detach()
-                    self._camera_depth_writers[name] = create_camera_depth_writer(render_product)
+                    self._camera_depth_writers[name] = create_camera_depth_writer(render_product, self._camera_depth_mode)
             else:
                 sensor.initialize()
             print(f"  [SensorSuite] 已初始化: {name} ({sensor_type})")

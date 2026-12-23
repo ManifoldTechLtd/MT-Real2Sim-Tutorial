@@ -1,8 +1,8 @@
-# Isaac Sim 6.2 run profile — internal branch experiment/isaac-6.2 only.
-# Coexists with the 5.1 stack (separate container + separate cache volumes).
+# Isaac Sim 6.2 run profile for the ONS2 navigation simulation.
+# Uses a dedicated container and cache volumes.
 #
 # 前置:
-#   - 镜像 r2s2r-isaac:6.2.0（见 isaac62_prep/docker/Dockerfile.isaac62：pyyaml + opencv + msgpack）
+#   - 镜像 r2s2r-isaac:6.2.0（见 docker/Dockerfile.isaac62：pyyaml + opencv + msgpack）
 #   - 场景 USDZ 需以 gauss.usda 为根层（inspection_rm_v2_gaussroot.usdz）
 #   - 桌面会话需 `xhost +local:docker`（重启后 X 访问授权被清空）
 #

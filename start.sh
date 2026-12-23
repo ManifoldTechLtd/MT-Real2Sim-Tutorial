@@ -51,7 +51,7 @@ SCENE_PATH=""
 RUNTIME=""
 STACK="none"
 NO_TELEOP=0
-MAP_NAME="office_0923_sim"
+MAP_NAME="inspection_rm_sim"
 ONS2_ROOT="${ONS2_ROOT:-$PROJECT_DIR/../Odin-Nav-Stack2}"
 ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-77}"
 
@@ -100,7 +100,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --scene <dir>     指定场景文件目录"
             echo "  --runtime <r>     ros1 | ros2（--stack ons2 时必填）"
             echo "  --stack <s>       none | ons2（默认 none，保持原有流程）"
-            echo "  --map <name>      ONS2 地图名（默认 office_0923_sim）"
+            echo "  --map <name>      ONS2 地图名（默认 inspection_rm_sim）"
             echo "  --no-teleop       只启动仿真与 ROS 栈, 不启动内置键盘遥控"
             echo "  --ons2-root <p>   ONS2 仓库路径（默认 ../Odin-Nav-Stack2）"
             echo "  --stop            停止所有容器"
@@ -134,11 +134,11 @@ if [ -z "$ROBOT_TYPE" ] && [ "$STACK" != "ons2" ]; then
 fi
 if [ -z "$SIM_CONFIG" ]; then
     if [ "$STACK" = "ons2" ] && [ "$ROBOT_TYPE" = "go2" ]; then
-        SIM_CONFIG="r2s2r/configs/go2_office_0923.yaml"
+        SIM_CONFIG="r2s2r/configs/go2_inspection_rm.yaml"
     elif [ "$ROBOT_TYPE" = "robomaster" ]; then
         SIM_CONFIG="r2s2r/configs/robomaster.yaml"
     elif [ "$ROBOT_TYPE" = "go2" ]; then
-        SIM_CONFIG="r2s2r/configs/go2_park_inspection.yaml"   # 默认场地: 园区
+        SIM_CONFIG="r2s2r/configs/go2_inspection_rm.yaml"   # 默认场地: RM 巡检场地
     else
         SIM_CONFIG="r2s2r/configs/config.yaml"
     fi

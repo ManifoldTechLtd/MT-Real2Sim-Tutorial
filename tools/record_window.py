@@ -67,6 +67,9 @@ def main():
     ap.add_argument("--window", default="")
     ap.add_argument("--out", required=True)
     ap.add_argument("--fps", type=float, default=10.0)
+    ap.add_argument("--crf", type=int, default=15)
+    ap.add_argument("--preset", default="fast")
+    ap.add_argument("--crop", default="full", help="full, viewport, or x,y,w,h")
     ap.add_argument("--stop-file", default="")
     args = ap.parse_args()
 
@@ -85,12 +88,40 @@ def main():
     w, h = g.width, g.height
     print(f"[rec] window 0x{win.id:08x} {w}x{h} -> {args.out} @ {args.fps}fps", flush=True)
 
+    crop_mode = str(args.crop or "full").strip().lower()
+    crop_filters = []
+    if crop_mode == "viewport":
+        # Isaac Sim 6.2 default layout measured on the 1440x900 client window:
+        # viewport render interior starts near (50,60), ends before the right Stage panel
+        # at x=1000 and before the viewport footer at y=584.
+        vx = max(0, int(round(w * 50 / 1440)))
+        vy = max(0, int(round(h * 60 / 900)))
+        vw = min(w - vx, int(round(w * 950 / 1440)))
+        vh = min(h - vy, int(round(h * 524 / 900)))
+        vw -= vw % 2
+        vh -= vh % 2
+        crop_filters.append(f"crop={vw}:{vh}:{vx}:{vy}")
+        print(f"[rec] viewport crop x={vx} y={vy} w={vw} h={vh}", flush=True)
+    elif crop_mode not in ("", "full", "none"):
+        try:
+            cx, cy, cw, ch = [int(float(v)) for v in crop_mode.split(",")]
+        except Exception:
+            raise SystemExit("--crop 必须是 full、viewport 或 x,y,w,h")
+        if cw <= 0 or ch <= 0 or cx < 0 or cy < 0 or cx + cw > w or cy + ch > h:
+            raise SystemExit(f"--crop 超出窗口范围: {crop_mode} (window {w}x{h})")
+        cw -= cw % 2
+        ch -= ch % 2
+        crop_filters.append(f"crop={cw}:{ch}:{cx}:{cy}")
+    crop_filters.append("crop=trunc(iw/2)*2:trunc(ih/2)*2")
+    vf = ",".join(crop_filters)
+
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo",
-         "-pix_fmt", "bgr0", "-s", f"{w}x{h}", "-r", str(args.fps), "-i", "-",
-         "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2",  # x264 要求偶数尺寸
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-         "-pix_fmt", "yuv420p", args.out],
+         "-pix_fmt", "bgr0", "-s", f"{w}x{h}", "-r", str(args.fps), "-use_wallclock_as_timestamps", "1", "-i", "-",
+         "-vf", vf,
+         "-vsync", "cfr", "-r", str(args.fps),
+         "-c:v", "libx264", "-preset", str(args.preset), "-crf", str(args.crf),
+         "-pix_fmt", "yuv420p", "-movflags", "+faststart", args.out],
         stdin=subprocess.PIPE)
 
     dt = 1.0 / args.fps
@@ -108,6 +139,11 @@ def main():
             img = win.get_image(0, 0, w, h, X.ZPixmap, 0xFFFFFFFF)
             proc.stdin.write(img.data)
             frames += 1
+            # Keep output wall-clock aligned even if a capture occasionally misses its slot.
+            expected = int((time.time() - t0) * args.fps) + 1
+            while frames < expected:
+                proc.stdin.write(img.data)
+                frames += 1
             rest = dt - (time.time() - t)
             if rest > 0:
                 time.sleep(rest)

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MT-Real2Sim v0.2.1 — ONS2 Navigation + Fast-RUA Tabletop Manipulation</title>
+<meta name="description" content="MT-Real2Sim: photorealistic Real2Sim for ONS2 mobile navigation and Fast-RUA tabletop manipulation with dual Odin1 RGB-D perception.">
+<link rel="icon" href="../asset/display/mt_r2st_logo.jpg">
+<style>
+:root{
+  --ink:#0f172a; --muted:#526074; --soft:#718096; --line:#dbe4ef; --paper:#ffffff;
+  --wash:#f5f8fc; --blue:#2563eb; --cyan:#0891b2; --orange:#ea8a2a; --gold:#b98500;
+  --green:#11845b; --red:#cf3f4f; --slate:#263448; --shadow:0 18px 50px rgba(15,23,42,.10);
+  --radius:22px;
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth} body{margin:0;color:var(--ink);background:var(--paper);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Noto Sans","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.58}
+a{color:inherit} .container{width:min(1180px,calc(100% - 44px));margin:0 auto}.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:800}.muted{color:var(--muted)}.small{font-size:13px}.mono,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.follow-pill{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:9px 13px;border-radius:999px;border:1px solid #bfd5f6;background:linear-gradient(90deg,#eff6ff,#f0fdff);color:#1d4ed8;font-size:13px;font-weight:750;box-shadow:0 8px 22px rgba(37,99,235,.08)}.footer-follow{margin-top:6px;color:#1d4ed8;font-weight:700}.nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(18px);background:rgba(255,255,255,.82);border-bottom:1px solid rgba(219,228,239,.8)}
+.nav-inner{display:flex;align-items:center;gap:18px;height:66px}.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:850;letter-spacing:-.02em}.brand img{width:32px;height:32px;border-radius:8px;object-fit:cover}.brand span{color:var(--blue);font-size:12px;border:1px solid #bcd0f6;background:#eff5ff;border-radius:999px;padding:2px 8px;margin-left:3px}.navlinks{display:flex;gap:4px;margin-left:auto;align-items:center}.navlinks a{text-decoration:none;color:var(--muted);font-size:13px;font-weight:650;padding:8px 10px;border-radius:9px}.navlinks a:hover{color:var(--ink);background:#f0f4f9}.langswitch{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-left:8px}.langswitch button{border:0;background:transparent;padding:7px 11px;cursor:pointer;font-weight:800;color:var(--muted)}.langswitch button.active{background:var(--ink);color:white}
+.hero{position:relative;padding:88px 0 66px;overflow:hidden;background:radial-gradient(circle at 20% 10%,rgba(37,99,235,.14),transparent 34%),radial-gradient(circle at 84% 24%,rgba(8,145,178,.12),transparent 32%),linear-gradient(#fff,#f8fbff)}.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid #bed0f4;background:#f1f6ff;color:#1d4ed8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}.hero h1{font-size:clamp(42px,6vw,72px);line-height:.98;letter-spacing:-.055em;margin:20px 0 18px}.hero h1 span{color:var(--blue)}.hero p.lead{font-size:19px;color:var(--muted);max-width:720px;margin:0 0 28px}.cta{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:11px 16px;text-decoration:none;border:1px solid var(--line);font-weight:800;font-size:14px;background:white;color:var(--ink);cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:white;box-shadow:0 10px 28px rgba(37,99,235,.24)}.btn.dark{background:var(--ink);border-color:var(--ink);color:white}.btn:hover{transform:translateY(-1px)}.hero-panel{background:rgba(255,255,255,.78);border:1px solid rgba(219,228,239,.9);border-radius:28px;box-shadow:var(--shadow);padding:18px}.hero-panel img{display:block;width:100%;border-radius:18px;border:1px solid var(--line)}.hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.stat-chip{border:1px solid var(--line);background:white;border-radius:14px;padding:12px}.stat-chip b{display:block;font-size:21px;color:var(--ink)}.stat-chip span{font-size:12px;color:var(--muted)}
+section{padding:72px 0}.section-alt{background:var(--wash)}.section-head{display:flex;justify-content:space-between;gap:24px;align-items:end;margin-bottom:28px}.section-head h2{font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.035em;margin:8px 0 0}.section-head p{max-width:650px;color:var(--muted);margin:0}
+.demo-placeholder-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.ons-placeholder{margin-top:18px;border:1px dashed #aebdd2;background:#fbfdff;border-radius:18px;padding:22px;display:flex;align-items:center;justify-content:space-between;gap:20px}.placeholder-icon{width:74px;height:48px;border-radius:12px;background:linear-gradient(135deg,#dbeafe,#ecfeff);border:1px solid #bfd3ef;display:flex;align-items:center;justify-content:center;color:var(--blue);font-weight:900}
+.track-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.track-card{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:0 12px 36px rgba(15,23,42,.055);position:relative;overflow:hidden}.track-card:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,var(--blue),var(--cyan))}.track-card.track-b:before{background:linear-gradient(90deg,var(--orange),var(--gold))}.track-card h3{font-size:25px;margin:5px 0 8px;letter-spacing:-.02em}.track-card ul{padding-left:20px;margin:15px 0 0;color:var(--muted)}.track-card li{margin:7px 0}.tagrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.tag{font-size:12px;font-weight:800;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:999px;padding:5px 9px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.tabbtn{border:1px solid var(--line);background:white;color:var(--muted);font-weight:800;border-radius:999px;padding:9px 14px;cursor:pointer}.tabbtn.active{background:var(--ink);border-color:var(--ink);color:white}.diagram-card{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}.diagram-frame{background:#f8fafc;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:zoom-in;display:flex;align-items:center;justify-content:center;min-height:320px}.diagram-frame img{width:100%;display:block;object-fit:contain}.diagram-caption{padding:16px 4px 0;color:var(--muted)}.lightbox{position:fixed;inset:0;background:rgba(5,10,20,.88);z-index:100;display:none;align-items:center;justify-content:center;padding:28px}.lightbox.open{display:flex}.lightbox img{max-width:96vw;max-height:90vh;border-radius:12px;background:white;box-shadow:0 20px 90px rgba(0,0,0,.5)}.lightbox button{position:absolute;top:20px;right:22px;border:0;border-radius:999px;background:white;color:var(--ink);font-weight:900;font-size:22px;width:42px;height:42px;cursor:pointer}
+.metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.metric{background:white;border:1px solid var(--line);border-radius:18px;padding:20px}.metric b{font-size:32px;letter-spacing:-.04em;display:block;color:var(--blue)}.metric span{color:var(--muted);font-size:13px}.tablewrap{overflow-x:auto;background:white;border:1px solid var(--line);border-radius:18px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #e8eef5}th{background:#f8fafc;color:#334155;font-size:12px;text-transform:uppercase;letter-spacing:.05em}tr:last-child td{border-bottom:0}.good{color:var(--green);font-weight:850}.bad{color:var(--red);font-weight:850}
+.quick-grid{display:grid;grid-template-columns:.92fr 1.08fr;gap:22px}.quick-card,.docs-card{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:20px}.quick-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}.quick-panel{display:none}.quick-panel.active{display:block}.cmd{position:relative;background:#0e1726;color:#d7e2f2;border-radius:14px;padding:16px;margin:12px 0;overflow-x:auto;font-size:13px;line-height:1.55}.copy{position:absolute;right:9px;top:9px;border:1px solid #34455e;background:#17243a;color:#dbeafe;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer}.doc-list{display:grid;gap:12px}.doc-item{display:block;text-decoration:none;border:1px solid var(--line);border-radius:15px;padding:15px;background:#fbfdff}.doc-item:hover{border-color:#9db8e7;background:#f5f9ff}.doc-item b{display:block;margin-bottom:4px}.doc-item span{font-size:13px;color:var(--muted)}.doc-links{display:flex;gap:8px;margin-top:9px}.doc-links a{font-size:12px;font-weight:850;color:var(--blue);text-decoration:none}.doc-links a:hover{text-decoration:underline}
+.footer{border-top:1px solid var(--line);padding:28px 0;background:#f8fafc;color:var(--muted);font-size:13px}.footer-inner{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+@media (max-width:900px){.navlinks a{display:none}.hero-grid,.track-grid,.quick-grid{grid-template-columns:1fr}.metric-grid{grid-template-columns:repeat(2,1fr)}.demo-placeholder-grid{grid-template-columns:1fr}.hero{padding-top:58px}.section-head{display:block}.hero-stats{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.container{width:calc(100% - 28px)}.metric-grid{grid-template-columns:1fr}.hero h1{font-size:40px}.brand span{display:none}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="brand" href="#overview"><img src="../asset/display/mt_r2st_logo.jpg" alt="ManifoldTech logo">MT-Real2Sim <span>v0.2.1</span></a>
+    <div class="navlinks">
+      <a href="#overview" data-i18n="navOverview">Overview</a>
+      <a href="#video" data-i18n="navVideo">Video Demo</a>
+      <a href="#architecture" data-i18n="navArchitecture">Architecture</a>
+      <a href="#benchmarks" data-i18n="navBenchmarks">Benchmarks</a>
+      <a href="#quickstart" data-i18n="navQuickstart">Quick Start</a>
+      <a href="#docs" data-i18n="navDocs">Docs</a>
+      <div class="langswitch" aria-label="Language switch"><button id="langEn" class="active" onclick="setLang('en')">EN</button><button id="langZh" onclick="setLang('zh')">中文</button></div>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="overview">
+  <div class="container hero-grid">
+    <div>
+      <div class="badge" data-i18n="heroBadge">v0.2.1 · Real2Sim Embodied AI</div>
+      <h1 data-i18n="heroTitle">Photorealistic simulation for <span>navigation and manipulation</span>.</h1>
+      <p class="lead" data-i18n="heroLead">MT-Real2Sim unifies ONS2 mobile navigation in scanned 1:1 environments with Fast-RUA tabletop manipulation, dual Odin1 RGB-D perception, persistent Python tool use, and operator-grade episode recording — all inside Isaac Sim 6.2.</p>
+      <div class="cta">
+        <a class="btn primary" href="#video" data-i18n="ctaVideo">Watch demo</a>
+        <a class="btn dark" href="#quickstart" data-i18n="ctaStart">Run locally</a>
+        <a class="btn" href="../README.md" data-i18n="ctaReadme">Read README</a>
+      </div>
+      <div class="follow-pill" data-i18n="followNotice">We will continuously release more fun and exciting open-source embodied AI and navigation projects — stay tuned and follow us!</div>
+    </div>
+    <div class="hero-panel">
+      <img id="heroDiagram" src="../asset/display/rua_architecture_en.jpeg" data-img-en="../asset/display/rua_architecture_en.jpeg" data-img-zh="../asset/display/rua_architecture_zh.jpeg" alt="Fast-RUA system architecture preview">
+      <div class="hero-stats">
+        <div class="stat-chip"><b>84.85%</b><span data-i18n="statRealTable">real_table success</span></div>
+        <div class="stat-chip"><b>2×</b><span data-i18n="statCams">Odin1 RGB-D cameras</span></div>
+        <div class="stat-chip"><b>57</b><span data-i18n="statRuns">completed runs</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="video">
+  <div class="container">
+    <div class="section-head">
+      <div><div class="eyebrow" data-i18n="videoEyebrow">Video demos</div><h2 data-i18n="videoTitle">Demo videos for both embodied-AI tracks.</h2></div>
+      <p data-i18n="videoIntro">Edited highlight reels for ONS2 mobile navigation and Fast-RUA tabletop manipulation are coming soon.</p>
+    </div>
+    <div class="demo-placeholder-grid">
+      <div class="ons-placeholder" style="margin-top:0">
+        <div style="display:flex;align-items:center;gap:16px"><div class="placeholder-icon">ONS2</div><div><b data-i18n="onsPlaceholderTitle">ONS2 Navigation Demo Video</b><div class="muted small" data-i18n="onsPlaceholderBody">Coming soon — edited highlight reel.</div></div></div>
+        <a class="btn" href="#quickstart" data-i18n="onsPlaceholderCta">Try navigation sim</a>
+      </div>
+      <div class="ons-placeholder" style="margin-top:0">
+        <div style="display:flex;align-items:center;gap:16px"><div class="placeholder-icon">RUA</div><div><b data-i18n="ruaPlaceholderTitle">RUA Demo Video</b><div class="muted small" data-i18n="ruaPlaceholderBody">Coming soon — edited highlight reel.</div></div></div>
+        <a class="btn" href="#quickstart" data-i18n="ruaPlaceholderCta">Try RUA manipulation</a>
+      </div>
+  </div>
+</section>
+
+<section class="section-alt" id="tracks">
+  <div class="container">
+    <div class="section-head">
+      <div><div class="eyebrow" data-i18n="tracksEyebrow">Dual-track capabilities</div><h2 data-i18n="tracksTitle">One Real2Sim core, two embodied-AI tracks.</h2></div>
+    </div>
+    <div class="track-grid">
+      <article class="track-card">
+        <div class="eyebrow" data-i18n="trackAEyebrow">Track A</div><h3 data-i18n="trackATitle">ONS2 Mobile Navigation</h3>
+        <p class="muted" data-i18n="trackABody">Photorealistic scanned environments, metric physics, multi-robot switching, and unchanged ROS 2 interfaces for autonomous navigation validation.</p>
+        <ul>
+          <li data-i18n="trackA1">Unitree Go2, RoboMaster, kinematic car, and Spot on shared topic/TF contracts</li>
+          <li data-i18n="trackA2">NuRec 3DGS visuals with invisible mesh collision and LiDAR geometry</li>
+          <li data-i18n="trackA3">Q9000 + MindCloudX AI scan-to-sim batch conversion</li>
+          <li data-i18n="trackA4">Waypoint missions, teleop, bag/video recording, and Foxglove inspection</li>
+        </ul>
+        <div class="tagrow"><span class="tag">Go2</span><span class="tag">RoboMaster</span><span class="tag">NuRec 3DGS</span><span class="tag">Q9000</span><span class="tag">ONS2</span></div>
+      </article>
+      <article class="track-card track-b">
+        <div class="eyebrow" data-i18n="trackBEyebrow">Track B</div><h3 data-i18n="trackBTitle">Fast-RUA Tabletop Manipulation</h3>
+        <p class="muted" data-i18n="trackBBody">Natural-language Franka manipulation with dual Odin1 perception, the original persistent Python Harness, and an operator-grade Web Console.</p>
+        <ul>
+          <li data-i18n="trackB1">Fast-RUA-4B-SFT zero-shot execution, compatible with 27B-RL endpoints</li>
+          <li data-i18n="trackB2">External plus wrist Odin1 RGB-D with selectable Odin1 depth modes</li>
+          <li data-i18n="trackB3">Persistent Python tool calls, dual-camera inspection, measurement, grasping, and verification</li>
+          <li data-i18n="trackB4">OdinRecorder artifacts, benchmark exports, and turn-level reasoning traces</li>
+        </ul>
+        <div class="tagrow"><span class="tag">Franka</span><span class="tag">Dual Odin1</span><span class="tag">Python Harness</span><span class="tag">SAM3</span><span class="tag">Web Console</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="container">
+    <div class="section-head">
+      <div><div class="eyebrow" data-i18n="archEyebrow">Architecture gallery</div><h2 data-i18n="archTitle">Inspect the full pipeline, zoomed in.</h2></div>
+      <p data-i18n="archIntro">Switch between system, inference, training, and navigation diagrams. Click any diagram to open the lightbox; press ESC or click the backdrop to close.</p>
+    </div>
+    <div class="tabs" id="diagramTabs">
+      <button class="tabbtn active" data-tab="ruaArch" onclick="showDiagram('ruaArch',this)" data-i18n="tabRuaArch">RUA System Architecture</button>
+      <button class="tabbtn" data-tab="inference" onclick="showDiagram('inference',this)" data-i18n="tabInference">Original Inference Loop</button>
+      <button class="tabbtn" data-tab="training" onclick="showDiagram('training',this)" data-i18n="tabTraining">Training Pipeline</button>
+      <button class="tabbtn" data-tab="ons2" onclick="showDiagram('ons2',this)" data-i18n="tabOns2">ONS2 Navigation</button>
+    </div>
+    <div class="diagram-card">
+      <div class="diagram-frame" onclick="openLightbox()"><img id="diagramImage" src="../asset/display/rua_architecture_en.jpeg" alt="Architecture diagram"></div>
+      <p class="diagram-caption" id="diagramCaption"></p>
+    </div>
+  </div>
+</section>
+
+
+<section id="benchmarks">
+  <div class="container">
+    <div class="section-head">
+      <div><div class="eyebrow" data-i18n="benchEyebrow">Benchmarks</div><h2 data-i18n="benchTitle">Measured on autonomous episodes.</h2></div>
+      <p data-i18n="benchIntro">Local Isaac Sim 6.2 snapshot generated 2026-12-19 from 61 total runs, including 57 completed autonomous runs.</p>
+    </div>
+    <div class="metric-grid">
+      <div class="metric"><b>84.85%</b><span data-i18n="metric1">real_table success · 28/33</span></div>
+      <div class="metric"><b>100%</b><span data-i18n="metric2">color_sort · 2/2</span></div>
+      <div class="metric"><b>100%</b><span data-i18n="metric3">multi-step box + stacking · 3/3</span></div>
+      <div class="metric"><b>57</b><span data-i18n="metric4">completed autonomous runs</span></div>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th data-i18n="thScenario">Scenario</th><th data-i18n="thMode">Mode</th><th data-i18n="thCompleted">Completed</th><th data-i18n="thSuccess">Success</th><th data-i18n="thRate">Rate</th><th data-i18n="thNote">Note</th></tr></thead>
+      <tbody>
+        <tr><td>real_table</td><td>odin_plus_wrist + mesh_depth</td><td>33</td><td>28</td><td class="good">84.85%</td><td data-i18n="row1">Scanned tabletop benchmark</td></tr>
+        <tr><td data-i18n="rowMulti">Multi-step box + stacking</td><td>real_table instruction subset</td><td>3</td><td>3</td><td class="good">100%</td><td data-i18n="row3">Compound instruction following</td></tr>
+        <tr><td>color_sort</td><td>odin_plus_wrist + mesh_depth</td><td>2</td><td>2</td><td class="good">100%</td><td data-i18n="row4">Sequential color sorting</td></tr>
+        <tr><td>pick_place</td><td>odin_plus_wrist + mesh_depth</td><td>14</td><td>9</td><td>64.29%</td><td data-i18n="row5">Basic pick-and-place regression</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="section-alt" id="quickstart">
+  <div class="container">
+    <div class="section-head">
+      <div><div class="eyebrow" data-i18n="quickEyebrow">Quick start</div><h2 data-i18n="quickTitle">From checkout to autonomous manipulation in one console.</h2></div>
+      <p data-i18n="quickIntro">Start one local Web Console to switch freely between ONS2 Navigation and Fast-RUA Arm in your browser; CLI tabs below are optional equivalents of the exact commands the Web Console invokes under the hood.</p>
+    </div>
+    <div class="quick-grid">
+      <div class="quick-card">
+        <div class="quick-tabs">
+          <button class="tabbtn active" onclick="showQuick('web',this)" data-i18n="qtabWeb">Web Console (Recommended)</button>
+          <button class="tabbtn" onclick="showQuick('setup',this)" data-i18n="qtabSetup">1-Click Setup &amp; Q9000</button>
+          <button class="tabbtn" onclick="showQuick('rua',this)" data-i18n="qtabRua">RUA CLI (Optional)</button>
+          <button class="tabbtn" onclick="showQuick('ons2',this)" data-i18n="qtabOns2">ONS2 CLI (Optional)</button>
+        </div>
+        <div class="quick-panel active" id="quick-web">
+          <p class="muted small" data-i18n="qwebBody">Open the local console and switch between ONS2 Navigation and Fast-RUA Arm (#rua) tabs in the same top bar.</p>
+          <div class="cmd"><button class="copy" onclick="copyCmd(this)">Copy</button><code>python3 webui/server.py --port 8766
+# Open http://127.0.0.1:8766 — switch between ONS2 Navigation &amp; RUA Arm tabs</code></div>
+        </div>
+        <div class="quick-panel" id="quick-setup">
+          <p class="muted small" data-i18n="qsetupBody">Build the Isaac Sim 6.2 image, initialize assets, and convert Q9000 3dgs/mesh/pcd exports in one command.</p>
+          <div class="cmd"><button class="copy" onclick="copyCmd(this)">Copy</button><code>./scripts/setup.sh --all
+python3 tools/convert_q9000_scene.py --input-dir ./map-pack --batch</code></div>
+        </div>
+        <div class="quick-panel" id="quick-rua">
+          <p class="muted small" data-i18n="qruaBody">Same services launched by the Web Console Start RUA button — useful for headless SSH or restarting one microservice independently.</p>
+          <div class="cmd"><button class="copy" onclick="copyCmd(this)">Copy</button><code>docker compose -p arm62 -f docker/compose.arm62.yml up -d
+python3 r2s2r/rua/sam3_hf_server.py --port 18300
+python3 r2s2r/rua/vlm_server.py --port 18080
+python3 -m r2s2r.rua.runner --task real_table --instruction "Put the red cube into the red box" --camera-mode odin_plus_wrist --depth-mode mesh_depth --reset</code></div>
+        </div>
+        <div class="quick-panel" id="quick-ons2">
+          <p class="muted small" data-i18n="qons2Body">Same Docker Compose command triggered by the Web Console Navigation tab — useful for headless or scripted launches.</p>
+          <div class="cmd"><button class="copy" onclick="copyCmd(this)">Copy</button><code>SIM_CONFIG62=/workspace/r2s2r/configs/go2_inspection_rm_62.yaml docker compose -p isaac62 -f docker/compose.isaac62.yml up -d</code></div>
+        </div>
+      </div>
+      <div class="docs-card" id="docs">
+        <div class="eyebrow" data-i18n="docsEyebrow">Documentation</div>
+        <h3 style="margin-top:6px" data-i18n="docsTitle">Deep-dive guides</h3>
+        <div class="doc-list">
+          <div class="doc-item"><b data-i18n="doc1Title">Documentation Hub</b><span data-i18n="doc1Body">Unified reading map for Web Console, Q9000 scanning, ONS2 navigation, and Fast-RUA manipulation.</span><div class="doc-links"><a href="../docs/README.md">English</a><a href="../docs/README.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc2Title">Web Console Visual Guide</b><span data-i18n="doc2Body">Annotated panel-by-panel reference for the ONS2 navigation and Fast-RUA manipulation workspaces.</span><div class="doc-links"><a href="../docs/guides/webui-guide.md">English</a><a href="../docs/guides/webui-guide.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc3Title">Q9000 Scanning &amp; 1-Click Scene Conversion</b><span data-i18n="doc3Body">Scan export, folder layouts, Web Console batch conversion, CLI conversion, and verification.</span><div class="doc-links"><a href="../docs/guides/q9000-scanning-guide.md">English</a><a href="../docs/guides/q9000-scanning-guide.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc4Title">ONS2 Navigation Simulation Guide</b><span data-i18n="doc4Body">Web Console navigation workflow, spawn point configuration, sim-to-real comparison, and optional CLI configuration.</span><div class="doc-links"><a href="../docs/ons2/legacy-ons2-manual.md">English</a><a href="../docs/ons2/legacy-ons2-manual.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc5Title">RUA Architecture &amp; Code Map</b><span data-i18n="doc5Body">Implementation-level walkthrough of Real2Sim services, dual Odin1 sensing, persistent Harness execution, recording, and Web Console operation.</span><div class="doc-links"><a href="../docs/rua/architecture.md">English</a><a href="../docs/rua/architecture.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc6Title">RUA Data Interfaces &amp; Port Contracts</b><span data-i18n="doc6Body">REST endpoints, JSON schemas, Harness API, coordinate rules, and recorded artifact formats.</span><div class="doc-links"><a href="../docs/rua/api-and-interfaces.md">English</a><a href="../docs/rua/api-and-interfaces.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc7Title">RUA Deployment, Quick Start &amp; Troubleshooting</b><span data-i18n="doc7Body">Model paths, one-click workflow, CLI startup, scenarios, benchmarks, and operational fixes.</span><div class="doc-links"><a href="../docs/rua/deployment-and-quickstart.md">English</a><a href="../docs/rua/deployment-and-quickstart.zh-CN.md">简体中文</a></div></div>
+          <div class="doc-item"><b data-i18n="doc8Title">Contributing Guide</b><span data-i18n="doc8Body">How to report issues, submit pull requests, add robots, scenes, and languages, and the licensing rules for contributors.</span><div class="doc-links"><a href="../CONTRIBUTING.md">English</a><a href="../CONTRIBUTING.zh-CN.md">简体中文</a></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer"><div class="container footer-inner"><div><b>ManifoldTech · MT-Real2Sim v0.2.1</b><br><span data-i18n="footerTag">Photorealistic Real2Sim for embodied navigation and manipulation.</span><div class="footer-follow" data-i18n="followNoticeFooter">We will continuously release more fun and exciting open-source embodied AI and navigation projects — stay tuned and follow us!</div></div><div data-i18n="license">Apache-2.0 code · CC BY-NC-SA 4.0 data/assets note</div></div></footer>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)"><button onclick="closeLightbox(event)" aria-label="Close">×</button><img id="lightboxImg" alt="Zoomed diagram"></div>
+
+<script>
+// Central video configuration: replace these two English-demo URLs when hosted copies are available.
+// Chinese-language UI intentionally continues to use these same English recordings; no Chinese video files are referenced.
+
+const I18N = {
+en:{
+navOverview:'Overview',navVideo:'Video Demo',navArchitecture:'Architecture',navBenchmarks:'Benchmarks',navQuickstart:'Quick Start',navDocs:'Docs',
+heroBadge:'v0.2.1 · Real2Sim Embodied AI',heroTitle:'Photorealistic simulation for <span>navigation and manipulation</span>.',heroLead:'MT-Real2Sim unifies ONS2 mobile navigation in scanned 1:1 environments with Fast-RUA tabletop manipulation, dual Odin1 RGB-D perception, persistent Python tool use, and operator-grade episode recording — all inside Isaac Sim 6.2.',ctaVideo:'Watch demo',ctaStart:'Run locally',ctaReadme:'Read README',followNotice:'We will continuously release more fun and exciting open-source embodied AI and navigation projects — stay tuned and follow us!',followNoticeFooter:'More open-source embodied AI and navigation projects are coming — follow us!',statRealTable:'real_table success',statCams:'Odin1 RGB-D cameras',statRuns:'completed runs',
+videoEyebrow:'Video demos',videoTitle:'Demo videos for both embodied-AI tracks.',videoIntro:'Edited highlight reels for ONS2 mobile navigation and Fast-RUA tabletop manipulation are coming soon.',onsPlaceholderTitle:'ONS2 Navigation Demo Video',onsPlaceholderBody:'Coming soon — edited highlight reel.',onsPlaceholderCta:'Try navigation sim',ruaPlaceholderTitle:'RUA Demo Video',ruaPlaceholderBody:'Coming soon — edited highlight reel.',ruaPlaceholderCta:'Try RUA manipulation',
+tracksEyebrow:'Dual-track capabilities',tracksTitle:'One Real2Sim core, two embodied-AI tracks.',trackAEyebrow:'Track A',trackATitle:'ONS2 Mobile Navigation',trackABody:'Photorealistic scanned environments, metric physics, multi-robot switching, and unchanged ROS 2 interfaces for autonomous navigation validation.',trackA1:'Unitree Go2, RoboMaster, kinematic car, and Spot on shared topic/TF contracts',trackA2:'NuRec 3DGS visuals with invisible mesh collision and LiDAR geometry',trackA3:'Q9000 + MindCloudX AI scan-to-sim batch conversion',trackA4:'Waypoint missions, teleop, bag/video recording, and Foxglove inspection',trackBEyebrow:'Track B',trackBTitle:'Fast-RUA Tabletop Manipulation',trackBBody:'Natural-language Franka manipulation with dual Odin1 perception, the original persistent Python Harness, and an operator-grade Web Console.',trackB1:'Fast-RUA-4B-SFT zero-shot execution, compatible with 27B-RL endpoints',trackB2:'External plus wrist Odin1 RGB-D with selectable Odin1 depth modes',trackB3:'Persistent Python tool calls, dual-camera inspection, measurement, grasping, and verification',trackB4:'OdinRecorder artifacts, benchmark exports, and turn-level reasoning traces',
+archEyebrow:'Architecture gallery',archTitle:'Inspect the full pipeline, zoomed in.',archIntro:'Switch between system, inference, training, and navigation diagrams. Click any diagram to open the lightbox; press ESC or click the backdrop to close.',tabRuaArch:'RUA System Architecture',tabInference:'Original Inference Loop',tabTraining:'Training Pipeline',tabOns2:'ONS2 Navigation',
+benchEyebrow:'Benchmarks',benchTitle:'Measured on autonomous episodes.',benchIntro:'Local Isaac Sim 6.2 snapshot generated 2026-12-19 from 61 total runs, including 57 completed autonomous runs.',metric1:'real_table success · 28/33',metric2:'color_sort · 2/2',metric3:'multi-step box + stacking · 3/3',metric4:'completed autonomous runs',thScenario:'Scenario',thMode:'Mode',thCompleted:'Completed',thSuccess:'Success',thRate:'Rate',thNote:'Note',row1:'Scanned tabletop benchmark',rowMulti:'Multi-step box + stacking',row3:'Compound instruction following',row4:'Sequential color sorting',row5:'Basic pick-and-place regression',
+quickEyebrow:'Quick start',quickTitle:'From checkout to autonomous manipulation in one console.',quickIntro:'Start one local Web Console to switch freely between ONS2 Navigation and Fast-RUA Arm in your browser; CLI tabs below are optional equivalents of the exact commands the Web Console invokes under the hood.',qtabWeb:'Web Console (Recommended)',qtabSetup:'1-Click Setup & Q9000',qtabRua:'RUA CLI (Optional)',qtabOns2:'ONS2 CLI (Optional)',qwebBody:'Open http://127.0.0.1:8766 and switch between ONS2 Navigation and Fast-RUA Arm (#rua) tabs in the same top bar.',qsetupBody:'Build the Isaac Sim 6.2 image, initialize assets, and convert Q9000 3dgs/mesh/pcd exports in one command.',qruaBody:'Same services launched by the Web Console Start RUA button — useful for headless SSH or restarting one microservice independently.',qons2Body:'Same Docker Compose command triggered by the Web Console Navigation tab — useful for headless or scripted launches.',docsEyebrow:'Documentation',docsTitle:'Deep-dive guides',doc1Title:'Documentation Hub',doc1Body:'Unified reading map for Web Console, Q9000 scanning, ONS2 navigation, and Fast-RUA manipulation.',doc2Title:'Web Console Visual Guide',doc2Body:'Annotated panel-by-panel reference for the ONS2 navigation and Fast-RUA manipulation workspaces.',doc3Title:'Q9000 Scanning & 1-Click Scene Conversion',doc3Body:'Scan export, folder layouts, Web Console batch conversion, CLI conversion, and verification.',doc4Title:'ONS2 Navigation Simulation Guide',doc4Body:'Web Console navigation workflow, spawn point configuration, sim-to-real comparison, and optional CLI configuration.',doc5Title:'RUA Architecture & Code Map',doc5Body:'Implementation-level walkthrough of Real2Sim services, dual Odin1 sensing, persistent Harness execution, recording, and Web Console operation.',doc6Title:'RUA Data Interfaces & Port Contracts',doc6Body:'REST endpoints, JSON schemas, Harness API, coordinate rules, and recorded artifact formats.',doc7Title:'RUA Deployment, Quick Start & Troubleshooting',doc7Body:'Model paths, one-click workflow, CLI startup, scenarios, benchmarks, and operational fixes.',doc8Title:'Contributing Guide',doc8Body:'How to report issues, submit pull requests, add robots, scenes, and languages, and the licensing rules for contributors.',footerTag:'Photorealistic Real2Sim for embodied navigation and manipulation.',license:'Apache-2.0 code · CC BY-NC-SA 4.0 data/assets note',copy:'Copy',copied:'Copied'
+},
+zh:{
+navOverview:'概览',navVideo:'视频演示',navArchitecture:'系统架构',navBenchmarks:'基准结果',navQuickstart:'快速开始',navDocs:'文档',
+heroBadge:'v0.2.1 · Real2Sim 具身智能',heroTitle:'面向<span>导航与操作</span>的照片级仿真。',heroLead:'MT-Real2Sim 在 Isaac Sim 6.2 中统一了 1:1 扫描场景里的 ONS2 移动导航、Fast-RUA 桌面操作、双 Odin1 RGB-D 感知、持久 Python 工具调用与操作员级 episode 记录。',ctaVideo:'观看演示',ctaStart:'本地运行',ctaReadme:'阅读 README',followNotice:'我们后续会不断更新更多有趣好玩的具身智能与导航开源项目，欢迎随时关注！',followNoticeFooter:'更多有趣好玩的具身智能与导航开源项目持续更新，欢迎关注！',statRealTable:'real_table 成功率',statCams:'Odin1 RGB-D 相机',statRuns:'完成运行数',
+videoEyebrow:'视频演示',videoTitle:'双具身智能路线演示视频。',videoIntro:'ONS2 移动导航与 Fast-RUA 桌面操作演示视频即将上线。',onsPlaceholderTitle:'ONS2 导航演示视频',onsPlaceholderBody:'即将上线——演示视频制作中。',onsPlaceholderCta:'体验导航仿真',ruaPlaceholderTitle:'RUA 机械臂演示视频',ruaPlaceholderBody:'即将上线——演示视频制作中。',ruaPlaceholderCta:'体验 RUA 操作',
+tracksEyebrow:'双路线能力',tracksTitle:'同一 Real2Sim 核心，两条具身智能路线。',trackAEyebrow:'路线 A',trackATitle:'ONS2 移动导航',trackABody:'照片级扫描环境、度量物理、多机器人切换，以及面向自主导航验证的不变 ROS 2 接口。',trackA1:'Unitree Go2、RoboMaster、kinematic car 与 Spot 共享话题/TF 契约',trackA2:'NuRec 3DGS 画面搭配不可见 mesh 碰撞与 LiDAR 几何',trackA3:'Q9000 + MindCloudX AI 扫描到仿真批量转换',trackA4:'航点任务、遥控、Bag/视频录制与 Foxglove 检查',trackBEyebrow:'路线 B',trackBTitle:'Fast-RUA 桌面操作',trackBBody:'自然语言 Franka 操作，结合双 Odin1 感知、原始持久 Python Harness 与操作员级 Web 控制台。',trackB1:'Fast-RUA-4B-SFT 零样本执行，兼容 27B-RL 端点',trackB2:'外部 + 腕部 Odin1 RGB-D，支持可选 Odin1 深度模式',trackB3:'持久 Python 工具调用、双相机检查、测量、抓取与结果验证',trackB4:'OdinRecorder 工件、基准导出与逐轮推理轨迹',
+archEyebrow:'架构图库',archTitle:'放大检查完整管线。',archIntro:'在系统、推理、训练与导航架构图之间切换。点击任意图打开灯箱；按 ESC 或点击背景关闭。',tabRuaArch:'RUA 系统架构',tabInference:'原始推理闭环',tabTraining:'训练流程',tabOns2:'ONS2 导航',
+benchEyebrow:'基准结果',benchTitle:'基于自主 episode 的测量。',benchIntro:'本地 Isaac Sim 6.2 快照，2026-12-19 生成；共 61 次运行，其中 57 次完成自主运行。',metric1:'real_table 成功率 · 28/33',metric2:'color_sort · 2/2',metric3:'多步容器 + 堆叠 · 3/3',metric4:'完成自主运行数',thScenario:'场景',thMode:'模式',thCompleted:'完成',thSuccess:'成功',thRate:'成功率',thNote:'说明',row1:'扫描实景桌面基准',rowMulti:'多步容器 + 堆叠',row3:'复合指令跟随',row4:'顺序颜色分拣',row5:'基础抓取放置回归',
+quickEyebrow:'快速开始',quickTitle:'从代码检出到自主操作，只需一个控制台。',quickIntro:'启动一个本地 Web 控制台，即可在同一个网页中自由切换 ONS2 导航与 Fast-RUA 机械臂；下方的 CLI 标签页只是 Web 控制台底层调用的等价命令行入口（适合无界面 SSH 或脚本化调试，新用户直接用网页即可）。',qtabWeb:'Web 控制台（推荐）',qtabSetup:'一键安装与扫图转换',qtabRua:'RUA 命令行（可选）',qtabOns2:'ONS2 命令行（可选）',qwebBody:'打开 http://127.0.0.1:8766，并在同一顶部栏中切换 ONS2 导航与 Fast-RUA 机械臂（#rua）标签页。',qsetupBody:'构建 Isaac Sim 6.2 镜像、初始化资产，并用一条命令转换 Q9000 3dgs/mesh/pcd 导出。',qruaBody:'这些服务与 Web 控制台“启动 RUA”按钮启动的服务相同——适合无界面 SSH 或单独重启某个微服务。',qons2Body:'与 Web 控制台导航标签页触发的 Docker Compose 命令相同——适合无界面或脚本化启动。',docsEyebrow:'文档',docsTitle:'深入指南',doc1Title:'文档导航中心',doc1Body:'Web 控制台、Q9000 扫图、ONS2 导航与 Fast-RUA 操作的统一阅读导航。',doc2Title:'Web 控制台可视化指南',doc2Body:'ONS2 导航与 Fast-RUA 操作工作区的逐面板标注参考。',doc3Title:'Q9000 扫图与一键场景转换',doc3Body:'扫描导出、目录布局、Web 控制台批量转换、命令行转换与验证。',doc4Title:'ONS2 仿真导航使用指南',doc4Body:'Web 控制台导航流程、出生点配置、仿真与真机对比及可选命令行配置。',doc5Title:'RUA 架构与代码地图',doc5Body:'实现级讲解 Real2Sim 服务、双 Odin1 感知、持久 Harness 执行、录制与 Web 控制台操作。',doc6Title:'RUA 数据接口与端口契约',doc6Body:'REST 端点、JSON schema、Harness API、坐标规则与录制工件格式。',doc7Title:'RUA 部署、快速上手与排障',doc7Body:'模型路径、一键流程、CLI 启动、任务场景、基准与运维修复。',doc8Title:'参与开源贡献指南',doc8Body:'如何反馈问题、提交 Pull Request、新增机器人、场景与语言，以及贡献者必须遵守的授权规则。',footerTag:'面向具身导航与操作的照片级 Real2Sim。',license:'代码 Apache-2.0 · 数据/资产遵循 CC BY-NC-SA 4.0 说明',copy:'复制',copied:'已复制'
+}};
+
+const DIAGRAMS = {
+  ruaArch:{en:'../asset/display/rua_architecture_en.jpeg',zh:'../asset/display/rua_architecture_zh.jpeg',alt:'RUA full-stack system architecture',cap:{en:'Fast-RUA full-stack flow: Isaac Sim, dual Odin1 sensing, SAM3, VLM reasoning, persistent Python Harness, OdinRecorder, and Web Console control.',zh:'Fast-RUA 全栈流程：Isaac Sim、双 Odin1 感知、SAM3、VLM 推理、持久 Python Harness、OdinRecorder 与 Web 控制台。'}},
+  inference:{en:'../asset/display/rua_inference_en.jpeg',zh:'../asset/display/rua_inference_zh.jpeg',alt:'Original Fast-RUA inference loop',cap:{en:'The original inference loop: observe, segment, measure, act through the robot API, inspect feedback, and verify before finishing.',zh:'原始推理闭环：观测、分割、测量、通过机器人 API 行动、检查反馈，并在结束前验证。'}},
+  training:{en:'../asset/display/rua_training_en.jpeg',zh:'../asset/display/rua_training_zh.jpeg',alt:'Fast-RUA SFT and GRPO training pipeline',cap:{en:'Fast-RUA post-training: concise tool-use SFT followed by online GRPO reinforcement learning in simulation.',zh:'Fast-RUA 后训练：先进行简洁工具调用 SFT，再在仿真中执行在线 GRPO 强化学习。'}},
+  ons2:{en:'../asset/display/architecture.svg',zh:'../asset/display/architecture.svg',alt:'ONS2 navigation simulation architecture',cap:{en:'ONS2 navigation architecture: Isaac Sim 6.2 exposes real-robot-compatible Odin1 topics and TF so the navigation stack can move from simulation to hardware unchanged.',zh:'ONS2 导航架构：Isaac Sim 6.2 暴露与真机一致的 Odin1 话题和 TF，使导航栈无需修改即可从仿真迁移到硬件。'}}
+};
+let currentDiagram='ruaArch';
+let lang='en';
+
+function tr(key){return (I18N[lang]&&I18N[lang][key])||I18N.en[key]||key}
+function setLang(next){
+  lang=next==='zh'?'zh':'en';
+  document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+  document.getElementById('langEn').classList.toggle('active',lang==='en');
+  document.getElementById('langZh').classList.toggle('active',lang==='zh');
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.innerHTML=tr(el.dataset.i18n)});
+  document.querySelectorAll('[data-img-en]').forEach(img=>{img.src=lang==='zh'?img.dataset.imgZh:img.dataset.imgEn});
+  updateDiagram();
+  document.querySelectorAll('.copy').forEach(b=>{if(!b.dataset.done)b.textContent=tr('copy')});
+}
+function updateDiagram(){
+  const d=DIAGRAMS[currentDiagram];
+  const img=document.getElementById('diagramImage');
+  img.src=d[lang]||d.en; img.alt=d.alt;
+  document.getElementById('diagramCaption').textContent=d.cap[lang]||d.cap.en;
+}
+function showDiagram(key,btn){
+  currentDiagram=key;
+  document.querySelectorAll('#diagramTabs .tabbtn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  updateDiagram();
+}
+function openLightbox(){
+  const img=document.getElementById('diagramImage');
+  document.getElementById('lightboxImg').src=img.src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox(ev){
+  if(ev.target.id==='lightbox'||ev.target.tagName==='BUTTON')document.getElementById('lightbox').classList.remove('open');
+}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')document.getElementById('lightbox').classList.remove('open')});
+
+function showQuick(key,btn){
+  document.querySelectorAll('.quick-tabs .tabbtn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  document.querySelectorAll('.quick-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('quick-'+key).classList.add('active');
+}
+function copyCmd(btn){
+  const text=btn.parentElement.querySelector('code').innerText;
+  const done=()=>{btn.dataset.done='1';btn.textContent=tr('copied');setTimeout(()=>{delete btn.dataset.done;btn.textContent=tr('copy')},1200)};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done))}else fallbackCopy(text,done);
+}
+function fallbackCopy(text,done){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}
+
+function adaptGitHubLinks(){
+  if(!location.hostname.endsWith('github.io')) return;
+  const base='https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/';
+  document.querySelectorAll('a[href^="../"]').forEach(a=>{
+    const rel=a.getAttribute('href').replace(/^\.\.\//,'');
+    if(/\.md($|#)/.test(rel)){
+      a.setAttribute('href', base+rel);
+      a.setAttribute('target','_blank');
+      a.setAttribute('rel','noopener');
+    }
+  });
+}
+setLang(new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en');
+adaptGitHubLinks();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ of the code base keeps a single code path.
 
 Only import the 6.2-only symbols lazily: this module itself is imported as a fallback.
 
-Key mappings (validated by the A3 introspection, see isaac62_prep):
+Key mappings:
   World            -> SimulationManager.setup_simulation/initialize_physics/step + app.update
   SingleArticulation -> isaacsim.core.experimental.prims.Articulation
   LidarRtx         -> plain runtime render product on the OmniLidar prim (legacy
@@ -85,11 +85,16 @@ def reset_and_set_xform_ops(prim, translation, orientation) -> None:
 def wait_stage_loaded(app, max_updates: int = 12000) -> None:
     import omni.usd
 
-    for _ in range(max_updates):
+    for i in range(max_updates):
         loading, _, errors = omni.usd.get_context().get_stage_loading_status()
-        if loading == 0 and errors == 0:
+        if i % 30 == 0:
+            print(f"[compat] stage loading={loading} errors={errors}", flush=True)
+        if loading == 0:
+            if errors:
+                print(f"[compat] stage loaded with {errors} non-fatal load errors", flush=True)
             return
         app.update()
+    print(f"[compat] stage load wait timeout: loading={loading} errors={errors}", flush=True)
 
 
 # ---------------------------------------------------------------- scene helpers
@@ -152,7 +157,7 @@ class World:
 
     def __init__(self, stage_units_in_meters: float = 1.0, physics_dt: float = 1.0 / 60.0,
                  rendering_dt: float = 1.0 / 60.0, device: str | None = None,
-                 sim_params: dict | None = None, **kwargs):
+                 sim_params: dict | None = None, manual_step: bool = True, **kwargs):
         self._physics_dt = float(physics_dt)
         self._rendering_dt = float(rendering_dt)
         self._device = device
@@ -162,6 +167,7 @@ class World:
         self._playing = False
         self._initialized = False
         self._gpu_dynamics: bool | None = None
+        self._manual_step = bool(manual_step)
         self._time = 0.0
         self.scene = _SceneCompat()
 
@@ -176,7 +182,7 @@ class World:
         from isaacsim.core.simulation_manager import SimulationManager
 
         app = omni.kit.app.get_app()
-        wait_stage_loaded(app)
+        wait_stage_loaded(app, max_updates=12000 if self._manual_step else 5)
         if _NO_PHYS:
             self._initialized = True
             print("[compat] PHYSICS DISABLED by SIM_COMPAT_NO_PHYS", flush=True)
@@ -184,7 +190,8 @@ class World:
         if self._gpu_dynamics is not None:
             SimulationManager.enable_gpu_dynamics(flag=self._gpu_dynamics)
         SimulationManager.setup_simulation(dt=self._physics_dt, device=self._device)
-        SimulationManager.initialize_physics()
+        if self._manual_step:
+            SimulationManager.initialize_physics()
         self._initialized = True
         print(
             f"[compat] physics initialized (dt={self._physics_dt}, "
@@ -200,9 +207,15 @@ class World:
 
     # --- play state ---
     def play(self):
+        import omni.timeline
+
+        omni.timeline.get_timeline_interface().play()
         self._playing = True
 
     def pause(self):
+        import omni.timeline
+
+        omni.timeline.get_timeline_interface().pause()
         self._playing = False
 
     def is_playing(self) -> bool:
@@ -234,7 +247,7 @@ class World:
 
         app = omni.kit.app.get_app()
         if self._initialized and self._playing:
-            if _NO_PHYS or _NO_STEP:
+            if _NO_PHYS or _NO_STEP or not self._manual_step:
                 self._time += self._rendering_dt
             else:
                 from isaacsim.core.simulation_manager import SimulationManager
@@ -249,8 +262,9 @@ class World:
 
                 SimulationManager.step(steps=n, callback=_after_step)
                 self._time += n * dt
-        if not app.update():
-            print("[compat] app.update() requested shutdown", flush=True)
+        app.update()
+        if not app.is_running():
+            print("[compat] app requested shutdown", flush=True)
             self._playing = False
 
 

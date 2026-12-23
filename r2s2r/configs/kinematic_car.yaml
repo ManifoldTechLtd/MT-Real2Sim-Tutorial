@@ -20,7 +20,7 @@ simulation:
 scene:
   environment:
     enabled: true
-    usdz_path: "/path/to/dataset/tunnel1.usdz"
+    usdz_path: "/dataset/inspection_rm_v2_gaussroot.usdz"
     position: [0.0, 0.0, 0.0]
     orientation: [0.0, 0.0, 0.0]
     scale: [1.0, 1.0, 1.0]

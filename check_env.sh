@@ -65,9 +65,9 @@ fi
 
 # 场景文件
 echo -n "检查场景文件... "
-DATASET_DIR="${DATASET_DIR:-$HOME/data/dataset}"
-if [ -d "$DATASET_DIR" ] && [ -f "$DATASET_DIR/tunnel1.usdz" ]; then
-    ok "场景文件存在: $DATASET_DIR/tunnel1.usdz"
+DATASET_DIR="${DATASET_DIR:-./dataset}"
+if [ -d "$DATASET_DIR" ] && [ -f "$DATASET_DIR/inspection_rm_v2_gaussroot.usdz" ]; then
+    ok "场景文件存在: $DATASET_DIR/inspection_rm_v2_gaussroot.usdz"
 else
     warn "场景文件不存在（可选）"
 fi

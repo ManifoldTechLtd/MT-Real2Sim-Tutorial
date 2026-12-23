@@ -1,34 +1,33 @@
 [English](README.md) | 简体中文
 
-# 演示数据集
+# 数据集目录
 
-本目录是仿真器读取场景文件的目录（`DATASET_DIR`）。Docker 会把它以只读方式挂载到容器内的
-`/dataset`，场景配置中也使用 `/dataset/<scene>.usdz` 这样的容器内路径引用文件。
+本目录是仿真器读取场景文件的默认位置（`DATASET_DIR`）。Docker 会把它以只读方式挂载到容器内的
+`/dataset`，场景配置通过 `/dataset/<scene>.usdz` 这样的容器内路径引用文件。
 
 ## 当前状态
 
-git 中只跟踪本 README（以及 `README.zh-CN.md` / `.gitkeep` 占位文件），**仓库不包含任何扫描数据**。
-我们正在为“零门槛首次运行”准备一个小型演示环境，它会和其他大体积资产一起，在 git 之外单独提供。
-
-大型扫描数据、USDZ 场景和颜色表（LUT）资产都不纳入 git，由发布包或项目公布的数据渠道单独提供。
-如果目录中没有任何场景文件，仿真仍然可以启动，但环境是空的，没有可导航的场地。
+git 中只跟踪本 README、`README.zh-CN.md` 和 `.gitkeep` 占位文件，**仓库不包含任何扫描数据**。
+大型扫描数据、USDZ 场景和颜色表（LUT）以 release 附件形式在 git 历史之外分发
+（文件名、大小与 SHA-256 校验值见 [`assets/rm/README.zh-CN.md`](../assets/rm/README.zh-CN.md)）。
 
 ## 预期目录结构
 
-演示数据准备就绪后，目录应如下所示：
+放入 release 资产后，目录通常包含：
 
 ```text
 dataset/
 ├── README.md
 ├── README.zh-CN.md
 ├── .gitkeep
-└── <scene>.usdz        # Isaac 场景：3DGS 画面 + 碰撞网格
+├── inspection_rm_v2_gaussroot.usdz   # 用于 ONS2 导航的 RM 比赛场地场景
+├── robomaster_visual.usdz            # RoboMaster 外观模型
+└── rua_table_gaussroot.usdz          # 用于 Fast-RUA 操作的桌面场景
 ```
 
-- 本目录只消费 `<scene>.usdz` 这一种资产。文件名要与所选场景配置中的期望值一致；现有配置使用的
-  文件名包括 `office_0923.usdz`、`floor2_hall_3dgs.usdz`、`park_inspection_3dgs.usdz`，
-  默认配置使用 `tunnel1.usdz`。
-- 二维地图、航点任务和颜色表**不放在这里**，见下表。
+- 场景配置通过容器内路径引用文件，例如
+  `scene.environment.usdz_path: "/dataset/inspection_rm_v2_gaussroot.usdz"`。
+- 二维地图、航点任务和颜色表单独存放，见下表。
 - 除 README 外，不要提交本目录中的文件。
 
 | 资产 | 位置 | 是否纳入 git |
@@ -40,43 +39,18 @@ dataset/
 
 ## 首次运行
 
-在仓库根目录执行：
+使用仓库自带的安装脚本初始化目录并复制已下载的 release 资产：
 
 ```bash
-cd /path/to/MT-Real2Sim-ons2
-export DATASET_DIR=$PWD/dataset
-./start.sh --robot go2
+./scripts/setup.sh --init-assets --assets-dir /path/to/downloaded_assets
+python3 webui/server.py --port 8766
 ```
 
-同一启动方式的其它写法：
+然后打开 `http://127.0.0.1:8766`，在 Web 控制台的「**启动控制**」面板中选择场景、机器人与模式。
+完整流程见 [`docs/guides/webui-guide.zh-CN.md`](../docs/guides/webui-guide.zh-CN.md)；
+将自定义 Q9000 扫描转换为 USDZ 场景、PGM/YAML 地图与配置的流程见
+[`docs/guides/q9000-scanning-guide.zh-CN.md`](../docs/guides/q9000-scanning-guide.zh-CN.md)。
 
-```bash
-# 使用默认配置启动 kinematic_car
-DATASET_DIR=$PWD/dataset ./start.sh
+如果目录为空，仿真仍可启动，但环境中不包含扫描场景。
 
-# 显式指定本目录
-./start.sh --scene $PWD/dataset --robot go2
-```
-
-运行 ONS2 导航（需要 ONS2 仓库和已构建的 `isaac_nav_ros2` 镜像）：
-
-```bash
-DATASET_DIR=$PWD/dataset ./start.sh --robot go2 --runtime ros2 --stack ons2 \
-  --map office_0923_sim --ons2-root /path/to/Odin-Nav-Stack2
-```
-
-说明：
-
-- 未设置变量时，`start.sh` 默认使用 `<repo>/dataset`，并始终把它传给 `docker compose`，
-  由 compose 以只读方式挂载到 `/dataset`。
-- 场景配置必须使用容器内路径引用文件，例如
-  `scene.environment.usdz_path: "/dataset/my_scene.usdz"`。可通过 `SIM_CONFIG=...` 选择配置。
-- 如果目录为空或不存在，`start.sh` 只给出警告；Isaac Sim 会在没有扫描场景的情况下运行。
-
-## 获取演示数据
-
-从自己的 Q9000 扫描结果生成 USDZ 场景、PGM/YAML 地图和 ONS2 航点的完整流程见
-[docs/Use the ONS2 and simulator manual.zh-CN.md](../docs/Use%20the%20ONS2%20and%20simulator%20manual.zh-CN.md)。
-演示数据只是把已经准备好的 USDZ 放到这里，让首次运行不需要扫描或转换。
-
-请只使用自己有权使用的扫描数据，并遵守场地所有方和数据提供方的授权要求。
+请仅使用获得授权的扫描数据，并遵守场地方与数据提供方的授权要求。

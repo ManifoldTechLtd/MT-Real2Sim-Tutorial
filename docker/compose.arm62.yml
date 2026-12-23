@@ -1,0 +1,57 @@
+# Isaac Sim 6.2 Fast-RUA Franka tabletop benchmark.
+#   RUN_ARGS=--headless docker compose -p arm62 -f compose.arm62.yml up -d
+#   docker compose -p arm62 -f compose.arm62.yml logs -f
+services:
+  isaac-rua-arm62:
+    image: r2s2r-isaac:6.2.0
+    container_name: isaac_rua_arm62
+    user: root
+    network_mode: host
+    ipc: host
+    stdin_open: true
+    tty: true
+    environment:
+      - ACCEPT_EULA=Y
+      - PRIVACY_CONSENT=Y
+      - DISPLAY=${DISPLAY:-:1}
+      - XAUTHORITY=/root/.Xauthority
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - QT_X11_NO_MITSHM=1
+      - RUN_ARGS=${RUN_ARGS---headless}
+      - ARM_SKIP_SENSORS=${ARM_SKIP_SENSORS:-0}
+      - ARM_SKIP_LIDAR=${ARM_SKIP_LIDAR:-0}
+      - ARM_SKIP_WRIST=${ARM_SKIP_WRIST:-0}
+    working_dir: /workspace
+    volumes:
+      - ../r2s2r:/workspace/r2s2r:ro
+      - ../lidar_configs:/workspace/lidar_configs:ro
+      - ${DATASET_DIR:-../dataset}:/dataset:ro
+      - ${FRANKA_ASSETS_DIR:-../models/isaac_franka_62}:/assets:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${XAUTH_FILE:-/run/user/1000/gdm/Xauthority}:/root/.Xauthority:ro
+      - isaac62-arm-cache:/isaac-sim/.cache
+      - isaac62-arm-computecache:/isaac-sim/.nv/ComputeCache
+      - isaac62-arm-root-computecache:/root/.nv/ComputeCache
+      - isaac62-arm-root-cache:/root/.cache
+      - isaac62-arm-logs:/isaac-sim/.nvidia-omniverse/logs
+      - isaac62-arm-config:/isaac-sim/.nvidia-omniverse/config
+      - isaac62-arm-data:/isaac-sim/.local/share/ov/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    entrypoint: ["/bin/bash"]
+    command: ["-c", "/isaac-sim/python.sh /workspace/r2s2r/rua/arm_sim.py --config /workspace/r2s2r/configs/franka_rua_62.yaml $${RUN_ARGS---headless} 2>&1 | tee /tmp/arm_sim.log"]
+
+volumes:
+  isaac62-arm-cache:
+  isaac62-arm-computecache:
+  isaac62-arm-root-computecache:
+  isaac62-arm-root-cache:
+  isaac62-arm-logs:
+  isaac62-arm-config:
+  isaac62-arm-data:

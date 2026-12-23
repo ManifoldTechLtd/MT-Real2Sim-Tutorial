@@ -1,0 +1,17 @@
+# Fast-RUA Franka tabletop benchmark for Isaac Sim 6.2.
+task: real_table
+port: 18400
+physics_dt: 0.008333333333333333
+rendering_dt: 0.016666666666666666
+workspace:
+  x: [0.15, 0.80]
+  y: [-0.45, 0.45]
+  z: [0.005, 0.75]
+odin:
+  calibration: /workspace/r2s2r/configs/calibration/odin1
+  position: [0.06, -0.56, 0.62]
+  lookat: [0.50, 0.0, 0.05]
+  render_scale: 0.5
+camera_mode: odin_plus_wrist
+depth_mode: mesh_depth
+scene_usdz: /dataset/rua_table_gaussroot.usdz

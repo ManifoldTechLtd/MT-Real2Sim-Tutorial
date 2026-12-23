@@ -1,37 +1,35 @@
 English | [简体中文](README.zh-CN.md)
 
-# Demo dataset
+# Dataset Directory
 
-This directory is where the simulator looks for scene files (`DATASET_DIR`). Docker mounts it read-only at
-`/dataset` inside the containers, and scene configurations reference files with container paths such as
-`/dataset/<scene>.usdz`.
+This directory is the default scene-file location read by the simulator (`DATASET_DIR`). Docker mounts it
+read-only at `/dataset` inside the containers, and scene configurations reference files through container
+paths such as `/dataset/<scene>.usdz`.
 
 ## Status
 
-Only this README (and the `README.zh-CN.md` / `.gitkeep` placeholders) is tracked in git. **No scan data is
-included in the repository.** A small demo environment is being prepared for a zero-barrier first run and will
-be distributed separately, outside git history, together with the other large assets.
+Only this README, `README.zh-CN.md`, and the `.gitkeep` placeholder are tracked in git. **No scan data is
+included in the repository.** Large scans, USDZ scenes, and color LUTs are distributed outside git history
+as release attachments (see [`assets/rm/README.md`](../assets/rm/README.md) for file names, sizes, and
+SHA-256 checksums).
 
-Large scans, USDZ scenes, and color LUT assets are not tracked in git and are provided separately (release
-download or the data channel announced with the project). If no scene file is present, the simulator still
-starts, but the environment is empty and there is nothing to navigate.
+## Expected Layout
 
-## Expected layout
-
-Once the demo pack is placed here, the directory should look like this:
+After the release assets are placed here, the directory typically contains:
 
 ```text
 dataset/
 ├── README.md
 ├── README.zh-CN.md
 ├── .gitkeep
-└── <scene>.usdz        # Isaac scene: 3DGS visuals + collision mesh
+├── inspection_rm_v2_gaussroot.usdz   # RM arena scene for ONS2 navigation
+├── robomaster_visual.usdz            # RoboMaster visual model
+└── rua_table_gaussroot.usdz          # Tabletop scene for Fast-RUA manipulation
 ```
 
-- `<scene>.usdz` is the only asset type this directory consumes. Use the name that the selected scene
-  configuration expects; existing configs reference names such as `office_0923.usdz`,
-  `floor2_hall_3dgs.usdz`, `park_inspection_3dgs.usdz`, or the default `tunnel1.usdz`.
-- 2D maps, waypoint missions, and color LUTs do **not** live here; see the table below.
+- Scene configurations reference files by container path, for example
+  `scene.environment.usdz_path: "/dataset/inspection_rm_v2_gaussroot.usdz"`.
+- 2D maps, waypoint missions, and color LUTs are stored separately; see the table below.
 - Do not commit files from this directory except the READMEs.
 
 | Asset | Location | Tracked in git |
@@ -41,46 +39,22 @@ dataset/
 | Preset waypoint missions | `integrations/ons2/waypoints/` | yes |
 | Color LUT (`.npz`) | `integrations/ons2/color_luts/` | no |
 
-## First run
+## First Run
 
-From the repository root:
-
-```bash
-cd /path/to/MT-Real2Sim-ons2
-export DATASET_DIR=$PWD/dataset
-./start.sh --robot go2
-```
-
-Other accepted forms of the same pattern:
+Use the repository setup helper to initialize directories and copy downloaded release assets:
 
 ```bash
-# kinematic_car with the default configuration
-DATASET_DIR=$PWD/dataset ./start.sh
-
-# Point start.sh at this directory explicitly
-./start.sh --scene $PWD/dataset --robot go2
+./scripts/setup.sh --init-assets --assets-dir /path/to/downloaded_assets
+python3 webui/server.py --port 8766
 ```
 
-With ONS2 navigation (requires the ONS2 repository and the built `isaac_nav_ros2` image):
+Then open `http://127.0.0.1:8766` and use the **Launch Control** panel in the Web Console to select the
+scene, robot, and mode. The complete workflow is documented in
+[`docs/guides/webui-guide.md`](../docs/guides/webui-guide.md); converting a custom Q9000 scan into a USDZ
+scene, PGM/YAML map, and configuration is documented in
+[`docs/guides/q9000-scanning-guide.md`](../docs/guides/q9000-scanning-guide.md).
 
-```bash
-DATASET_DIR=$PWD/dataset ./start.sh --robot go2 --runtime ros2 --stack ons2 \
-  --map office_0923_sim --ons2-root /path/to/Odin-Nav-Stack2
-```
-
-Notes:
-
-- `start.sh` defaults `DATASET_DIR` to `<repo>/dataset` when the variable is not set, and always passes it to
-  `docker compose`, which mounts it at `/dataset` (read-only).
-- The scene configuration must reference the file by its container path, for example
-  `scene.environment.usdz_path: "/dataset/my_scene.usdz"`. Select a configuration with `SIM_CONFIG=...`.
-- If the directory is empty or missing, `start.sh` only warns; Isaac Sim then runs without a scanned scene.
-
-## Getting the demo data
-
-See [docs/Use the ONS2 and simulator manual.md](../docs/Use%20the%20ONS2%20and%20simulator%20manual.md) for the complete pipeline that turns
-your own Q9000 scan into a USDZ scene, a PGM/YAML map, and ONS2 waypoints. The demo pack simply places an
-already prepared USDZ here so that the first run needs no scanning or conversion work.
+If the directory is empty, the simulator still starts, but the environment contains no scanned scene.
 
 Use only scan data you are entitled to use, and follow the authorization requirements of the site owner and
 data provider.

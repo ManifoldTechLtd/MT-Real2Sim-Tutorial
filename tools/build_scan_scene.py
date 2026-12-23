@@ -12,7 +12,7 @@ The scene keeps the original world frame; the navigation stack only needs the
 `-floor_z` (reported in the metadata JSON) so the floor sits at z=0.
 
 Usage:
-  python3 build_scan_scene.py --name floor2_hall \
+  python3 build_scan_scene.py --name my_scene \
       --mesh /path/mesh.ply --pcd /path/cloud.pcd --out-dir /path/out
 """
 
@@ -22,9 +22,57 @@ import math
 import os
 import time
 
-import lzf
+try:
+    import lzf as _lzf
+except ImportError:
+    _lzf = None
+
 import numpy as np
 from scipy.ndimage import distance_transform_edt
+
+
+def decompress_lzf(data, expected_size):
+    """Decompress liblzf data, using the optional native module when present."""
+    if _lzf is not None:
+        return _lzf.decompress(data, expected_size)
+    inp = memoryview(data)
+    out = bytearray()
+    ip = 0
+    while ip < len(inp):
+        ctrl = inp[ip]
+        ip += 1
+        if ctrl < 32:
+            length = ctrl + 1
+            out.extend(inp[ip:ip + length])
+            ip += length
+        else:
+            length = ctrl >> 5
+            ref_offset = (ctrl & 0x1F) << 8
+            if ip >= len(inp):
+                raise ValueError('truncated LZF stream')
+            if length == 7:
+                length += inp[ip]
+                ip += 1
+            if ip >= len(inp):
+                raise ValueError('truncated LZF stream')
+            ref_offset += inp[ip]
+            ip += 1
+            ref = len(out) - ref_offset - 1
+            if ref < 0:
+                raise ValueError('invalid LZF back-reference')
+            length += 2
+            remaining = length
+            while remaining:
+                available = len(out) - ref
+                n = min(remaining, available)
+                out.extend(out[ref:ref + n])
+                ref += n
+                remaining -= n
+        if len(out) > expected_size:
+            raise ValueError('LZF stream exceeds expected size')
+    if len(out) != expected_size:
+        raise ValueError(f'LZF size mismatch: got {len(out)}, expected {expected_size}')
+    return bytes(out)
 
 
 DTYPES = {
@@ -98,7 +146,7 @@ def iter_pcd(path, chunk_points=2_000_000):
             f.seek(offset)
             comp = int.from_bytes(f.read(4), 'little')
             uncomp = int.from_bytes(f.read(4), 'little')
-            raw = lzf.decompress(f.read(comp), uncomp)
+            raw = decompress_lzf(f.read(comp), uncomp)
         cols = []
         cur = 0
         for name, sz, tp, cnt in zip(fields, sizes, types, counts):
@@ -129,7 +177,17 @@ def iter_pcd(path, chunk_points=2_000_000):
 
 
 def read_ply(path):
-    """Read a binary PLY mesh (vertex x/y/z[/nx/ny/nz] + triangular faces)."""
+    """Read a binary PLY mesh (vertex x/y/z[/...] + triangular faces).
+
+    Type-aware parser: honours scalar property types (uchar/float/...) and
+    trailing per-face scalar properties (e.g. semantic/instance/physics).
+    """
+    TYPE_MAP = {
+        'uchar': 'u1', 'uint8': 'u1', 'char': 'i1', 'int8': 'i1',
+        'ushort': 'u2', 'uint16': 'u2', 'short': 'i2', 'int16': 'i2',
+        'uint': 'u4', 'uint32': 'u4', 'int': 'i4', 'int32': 'i4',
+        'float': 'f4', 'float32': 'f4', 'double': 'f8', 'float64': 'f8',
+    }
     with open(path, 'rb') as f:
         hdr = b''
         while b'end_header' not in hdr:
@@ -141,24 +199,44 @@ def read_ply(path):
         if fmt not in ('binary_big_endian', 'binary_little_endian'):
             raise ValueError(f'unsupported PLY format {fmt}')
         bo = '>' if fmt == 'binary_big_endian' else '<'
-        nv = int([l for l in lines if l.startswith('element vertex')][0].split()[-1])
-        nf = int([l for l in lines if l.startswith('element face')][0].split()[-1])
-        props = []
-        in_vertex = False
+
+        def scalar_dt(t):
+            code = TYPE_MAP[t]
+            return code if code[1] == '1' else bo + code
+
+        elements = []  # [(name, count, props)]; props: ('scalar', type, name) or ('list', ctype, itype, name)
+        cur = None
         for l in lines:
-            if l.startswith('element vertex'):
-                in_vertex = True
-                continue
-            if l.startswith('element face'):
-                break
-            if in_vertex and l.startswith('property'):
-                p = l.split()
-                props.append((p[1], p[2]))
-        vdt = np.dtype([(name, bo + 'f4') for _, name in props])
+            if l.startswith('element '):
+                _, name, cnt = l.split()
+                cur = (name, int(cnt), [])
+                elements.append(cur)
+            elif l.startswith('property ') and cur is not None:
+                parts = l.split()
+                if parts[1] == 'list':
+                    cur[2].append(('list', parts[2], parts[3], parts[4]))
+                else:
+                    cur[2].append(('scalar', parts[1], parts[2]))
+
+        vinfo = next(e for e in elements if e[0] == 'vertex')
+        finfo = next(e for e in elements if e[0] == 'face')
+        nv, nf = vinfo[1], finfo[1]
+
+        vdt = np.dtype([(name, scalar_dt(t)) for kind, t, name in vinfo[2] if kind == 'scalar'])
         f.seek(end)
         verts = np.frombuffer(f.read(nv * vdt.itemsize), dtype=vdt)
         verts = np.stack([verts['x'], verts['y'], verts['z']], axis=1).astype(np.float32)
-        fdt = np.dtype([('n', 'u1'), ('a', bo + 'i4'), ('b', bo + 'i4'), ('c', bo + 'i4')])
+
+        list_prop = next((pr for pr in finfo[2] if pr[0] == 'list'), None)
+        if list_prop is None:
+            raise ValueError('PLY faces missing vertex_indices list')
+        _, ctype, itype, _ = list_prop
+        cdt = np.dtype(scalar_dt(ctype))
+        idt = np.dtype(scalar_dt(itype))
+        extra = [(pr[2], scalar_dt(pr[1])) for pr in finfo[2]
+                 if pr[0] == 'scalar']
+        # faces are triangles: count + 3 indices + trailing scalar properties
+        fdt = np.dtype([('n', cdt), ('a', idt), ('b', idt), ('c', idt)] + extra)
         faces = np.frombuffer(f.read(nf * fdt.itemsize), dtype=fdt)
         if not np.all(faces['n'] == 3):
             raise ValueError('PLY contains non-triangle faces; convert to triangles first')

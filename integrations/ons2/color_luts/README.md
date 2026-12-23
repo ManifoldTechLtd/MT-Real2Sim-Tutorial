@@ -13,30 +13,22 @@
 
 > The LUT is offline source-PCD coloring, not camera fusion. PCD `TYPE F`
 > stores packed RGB bits in float32 fields: reinterpret as uint32, never
-> numerically cast the float values. Both bundled exports contain
-> usable colors. Apply the same scene translation when building each table;
-> unmatched returns are neutral gray. `build_color_lut.py` rejects genuinely
-> all-zero tables.
+> numerically cast the float values. Apply the same scene translation when
+> building each table; unmatched returns are neutral gray. `build_color_lut.py`
+> rejects genuinely all-zero tables.
 
 ```bash
-# scene A
 python3 tools/build_color_lut.py \
-  --pcd <SCENE_ROOT>/<your_scene>/3dgs-pointcloud.pcd \
-  --out integrations/ons2/color_luts/floor2_hall_ground_sim.npz \
-  --voxel 0.1 --stride 2 --max-points 25000000 --translation 0 0 1.35
-
-# scene B
-python3 tools/build_color_lut.py \
-  --pcd <SCENE_ROOT>/<your_scene>/cloud.pcd \
-  --out integrations/ons2/color_luts/park_inspection_sim.npz \
-  --voxel 0.1 --stride 17 --max-points 16000000 --translation 0 0 1.35
+  --pcd <SCAN_EXPORT>/cloud_map.pcd \
+  --out integrations/ons2/color_luts/<scene>_sim.npz \
+  --voxel 0.1 --stride 2 --max-points 25000000 --translation 0 0 0
 ```
 
 `start.sh --stack ons2` passes
 `color_lut_path:=/integrations/ons2/color_luts/<MAP_NAME>.npz` to the bridge.
 Classic ROS1 mode (`start.sh --robot ...`, non-ons2) auto-derives
-`<scene>_sim.npz` from the robot config name (e.g. `go2_park_inspection.yaml` ->
-`park_inspection_sim.npz`) and passes it to the ROS1 `sim_bridge`; ROS1 coloring
+`<scene>_sim.npz` from the robot config name (e.g. `go2_inspection_rm.yaml` ->
+`inspection_rm_sim.npz`) and passes it to the ROS1 `sim_bridge`; ROS1 coloring
 is LUT-only (static color table, no camera projection yet).
 If the file is missing the bridge publishes uncolored clouds (or camera-colored
 clouds when `camera_color: true` and an image is available). Camera coloring is
