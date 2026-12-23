@@ -4,15 +4,15 @@
 
 > 范围：本仓库开源的 Fast-RUA 桌面操作路线——Real2Sim 扫描场景、Isaac Sim 6.2 Franka、单/双 Odin1 RGB-D 感知、SAM3、本地 Fast-RUA VLM、原始持久 Python Harness、`OdinRecorder` 与中英文 Web 控制台。
 
-![RUA 系统架构](../../asset/display/rua_architecture_zh.jpeg)
+![RUA 系统架构](../../asset/display/rua_architecture_en.jpeg)
 
 **图 1. Real2Sim + Fast-RUA 桌面操作架构。** 扫描桌面与机器人资产在 Isaac Sim 6.2 中实例化；Arm Sim 在 `:18400` 暴露 RGB-D、位姿、状态与控制；SAM3 `:18300`、VLM `:18080` 与持久 Python Harness 构成算法层；Web 控制台 `:8766` 负责服务编排、实时 episode 可视化与录制产物管理。
 
-![Fast-RUA 原始推理闭环](../../asset/display/rua_inference_zh.jpeg)
+![Fast-RUA 原始推理闭环](../../asset/display/rua_inference_en.jpeg)
 
 **图 2. Fast-RUA 原始闭环推理。** 任务提示、相机观测、Python API 契约与历史工具反馈输入本地非思考型 VLM。模型输出简洁 Python 工具调用；持久 Harness 通过 `find/measure/goto/arc/gripper/look` 执行，并把观测、状态、stdout 或错误返回给第 `t+1` 轮。
 
-![Fast-RUA 后训练流程](../../asset/display/rua_training_zh.jpeg)
+![Fast-RUA 后训练流程](../../asset/display/rua_training_en.jpeg)
 
 **图 3. Fast-RUA 训练流程。** 上游 Fast-RUA 将简洁推理 SFT 与仿真在线 GRPO 强化学习结合。本仓库提供可复现的 Real2Sim 执行与录制环境，其产物可检查、导出，并用于后续数据工程。
 

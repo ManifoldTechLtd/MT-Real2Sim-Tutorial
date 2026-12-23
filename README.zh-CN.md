@@ -36,26 +36,26 @@
 
 ### 路线 1 — 移动导航（`ONS2`）
 
-<p align="center"><img src="asset/display/ons2_architecture_zh.jpg" alt="MT-Real2Sim ONS2 导航架构" width="100%"></p>
+<p align="center"><img src="asset/display/ons2_architecture_en.jpg" alt="MT-Real2Sim ONS2 导航架构" width="100%"></p>
 
 **图 1. ONS2 移动导航架构。** 数据自底向上流经四个水平层：**(1)** 真实世界 Q9000 扫描并由 MindCloudX AI 重建，**(2)** Isaac Sim 6.2 3DGS 照片级渲染与 mesh 几何物理检测，**(3)** ROS 2 Jazzy 中间件层，`sim_bridge_ros2` 以与真实机器人完全一致的 `/odin1/*` 话题和 TF 接入 ONS2 导航栈，以及 **(4)** Web 控制台与 Foxglove Studio 操作/观测层。在 Sim-to-Real 边界，真机 Odin1 驱动只需替换 `sim_bridge_ros2`，导航算法栈保持不变。
 
 ### 路线 2 — 桌面操作（`Fast-RUA`）
 
-<p align="center"><img src="asset/display/rua_architecture_zh.jpeg" alt="Fast-RUA 全栈系统架构" width="100%"></p>
+<p align="center"><img src="asset/display/rua_architecture_en.jpeg" alt="Fast-RUA 全栈系统架构" width="100%"></p>
 
 **图 2. Fast-RUA 全栈桌面操作架构。** 四层系统包括：**(1)** Real2Sim 扫描桌面场景，**(2)** Isaac Sim 6.2 Franka 与双 Odin1 RGB-D 感知，由 `:18400` Arm Sim 暴露，**(3)** Fast-RUA 算法层——`:18300` SAM3 分割、`:18080` VLM 服务、持久 Python Harness 与 `OdinRecorder`，以及 **(4)** `:8766` 中英文 Web 控制台。系统由两条双向总线连接：用于观测/动作的 Sim↔Algo HTTP 总线，以及用于控制、实时状态和 episode 记录的 Algo↔Web REST/artifact 总线。
 
 <details>
 <summary><strong>Fast-RUA 原始闭环推理流程</strong></summary>
-<p align="center"><img src="asset/display/rua_inference_zh.jpeg" alt="Fast-RUA 原始闭环推理流程图" width="100%"></p>
+<p align="center"><img src="asset/display/rua_inference_en.jpeg" alt="Fast-RUA 原始闭环推理流程图" width="100%"></p>
 
 **图 3. Fast-RUA 原始闭环推理。** 任务提示、Python API 契约、实时相机观测和历史工具反馈输入本地非思考型 VLM（`Fast-RUA-4B-SFT`）。模型向持久 Harness 输出简洁 Python 工具调用（`find/measure/goto/arc/gripper/look`），由 Harness 执行并把 RGB-D 观测、机器人状态、stdout 或错误返回给第 `t+1` 轮。
 </details>
 
 <details>
 <summary><strong>Fast-RUA 后训练流程 — SFT + 在线 GRPO RL</strong></summary>
-<p align="center"><img src="asset/display/rua_training_zh.jpeg" alt="Fast-RUA SFT 与 GRPO 强化学习流程" width="100%"></p>
+<p align="center"><img src="asset/display/rua_training_en.jpeg" alt="Fast-RUA SFT 与 GRPO 强化学习流程" width="100%"></p>
 
 **图 4. Fast-RUA 后训练流程。** 上游 Fast-RUA 先通过监督微调蒸馏简洁工具调用轨迹，再在仿真中通过在线 GRPO 强化学习继续提升策略。本仓库的 Real2Sim bench 与 `OdinRecorder` 围绕原始训练/推理契约提供可复现的本地执行、评估与 episode 录制环境。
 </details>
