@@ -9,10 +9,11 @@ English | [简体中文](README.zh-CN.md)
 </p>
 
 <p align="center">
-  <img src="asset/display/mt_r2s.gif" alt="MT-Real2Sim — Isaac Sim 6.2 Real2Sim demo" width="100%">
+  <a href="https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/#video"><img src="asset/display/mt_r2s.gif" alt="MT-Real2Sim — Isaac Sim 6.2 Real2Sim demo" width="100%"></a><br>
+  <sub>Click to watch the full 720p demo video with audio on the Project Page</sub>
 </p>
 
-> **ONS2 Navigation Demo Video**: *(Coming soon)* | **Fast-RUA Tabletop Manipulation Demo Video**: *(Coming soon)* | **Project Page**: <https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 Navigation Stack**: <https://github.com/ManifoldTechLtd/Odin-Nav-Stack2> | **Nav Wiki**: <https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html>
+> **Full Demo Video (ONS2 + Fast-RUA)**: [Watch on Project Page](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/#video) | **Project Page**: <https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 Navigation Stack**: <https://github.com/ManifoldTechLtd/Odin-Nav-Stack2> | **Nav Wiki**: <https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html>
 
 **MT-Real2Sim** is an **Isaac Sim 6.2 (RT2 + NuRec 3DGS) ↔ ROS 2 Jazzy** Real2Sim framework for embodied AI. It covers two tracks on one shared simulation core: **ONS2 mobile navigation** in photorealistic 1:1 scanned scenes, and **Fast-RUA tabletop manipulation** with dual-Odin1 RGB-D perception and a persistent Python Harness.
 
@@ -99,8 +100,7 @@ English | [简体中文](README.zh-CN.md)
 
 | Resource | Link |
 |---|---|
-| ONS2 Navigation Demo Video | *(Coming soon)* |
-| Fast-RUA Tabletop Manipulation Demo Video | *(Coming soon)* |
+| Full Demo Video (ONS2 + Fast-RUA, 720p with audio) | [Watch on Project Page](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/#video) |
 | Interactive Project Page | [Online](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/) · [Local source](project_page/index.html) |
 | Documentation reading hub | [`docs/README.md`](docs/README.md) |
 | Contributing guide | [`CONTRIBUTING.md`](CONTRIBUTING.md) |

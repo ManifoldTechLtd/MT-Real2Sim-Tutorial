@@ -9,10 +9,11 @@
 </p>
 
 <p align="center">
-  <img src="asset/display/mt_r2s.gif" alt="MT-Real2Sim — Isaac Sim 6.2 仿真演示" width="100%">
+  <a href="https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/#video"><img src="asset/display/mt_r2s.gif" alt="MT-Real2Sim — Isaac Sim 6.2 仿真演示" width="100%"></a><br>
+  <sub>点击前往项目主页观看完整 720p 有声演示视频</sub>
 </p>
 
-> **ONS2 导航演示视频**：*（待剪辑完成后补充链接）* | **Fast-RUA 桌面操作演示视频**：*（待剪辑完成后补充链接）* | **项目主页**：<https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 导航仓库**：<https://github.com/ManifoldTechLtd/Odin-Nav-Stack2> | **导航 Wiki**：<https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html>
+> **完整演示视频（ONS2 + Fast-RUA）**：[前往项目主页观看](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/#video) | **项目主页**：<https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/> | **ONS2 导航仓库**：<https://github.com/ManifoldTechLtd/Odin-Nav-Stack2> | **导航 Wiki**：<https://nav-wiki.netlify.app/en/entries/mt-real2sim-tutorial.html>
 
 **MT-Real2Sim** 是基于 **Isaac Sim 6.2（RT2 + NuRec 3DGS）↔ ROS 2 Jazzy** 的 Real2Sim 具身智能框架。它在同一套仿真核心上覆盖两条路线：面向照片级 1:1 扫描场景的 **ONS2 移动导航**，以及结合双 Odin1 RGB-D 感知、持久 Python Harness 的 **Fast-RUA 桌面操作**。
 
@@ -99,8 +100,7 @@
 
 | 资源 | 链接 |
 |---|---|
-| ONS2 导航演示视频 | *（待剪辑完成后补充链接）* |
-| Fast-RUA 桌面操作演示视频 | *（待剪辑完成后补充链接）* |
+| 完整演示视频（ONS2 + Fast-RUA，720p 有声） | [前往项目主页观看](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/#video) |
 | 交互式项目主页 | [在线访问](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/) · [本地源码](project_page/index.html) |
 | 文档阅读导航中心 | [`docs/README.zh-CN.md`](docs/README.zh-CN.md) |
 | 参与开源贡献指南 | [`CONTRIBUTING.zh-CN.md`](CONTRIBUTING.zh-CN.md) |
