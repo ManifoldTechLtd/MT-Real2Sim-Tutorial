@@ -40,6 +40,13 @@
 
 **图 1. ONS2 移动导航架构。** 数据自底向上流经四个水平层：**(1)** 真实世界 Q9000 扫描并由 MindCloudX AI 重建，**(2)** Isaac Sim 6.2 3DGS 照片级渲染与 mesh 几何物理检测，**(3)** ROS 2 Jazzy 中间件层，`sim_bridge_ros2` 以与真实机器人完全一致的 `/odin1/*` 话题和 TF 接入 ONS2 导航栈，以及 **(4)** Web 控制台与 Foxglove Studio 操作/观测层。在 Sim-to-Real 边界，真机 Odin1 驱动只需替换 `sim_bridge_ros2`，导航算法栈保持不变。
 
+<details>
+<summary><strong>ONS2 算法架构</strong></summary>
+<p align="center"><img src="asset/display/ons2_algorithm_en.png" alt="ONS2 算法内部架构" width="100%"></p>
+
+**ONS2 算法内部架构。** Odin1 感知输入驱动带盲区记忆的全局 A* 规划与 NeuPAN 局部 MPC 避障，由任务调度管理统一协调——这套导航栈无需修改即可直接在真实机器人上运行。
+</details>
+
 ### 路线 2 — 桌面操作（`Fast-RUA`）
 
 <p align="center"><img src="asset/display/rua_architecture_en.jpeg" alt="Fast-RUA 全栈系统架构" width="100%"></p>

@@ -40,6 +40,13 @@ English | [简体中文](README.zh-CN.md)
 
 **Figure 1. ONS2 mobile-navigation architecture.** Data flows upward through four horizontal layers: **(1)** a real-world Q9000 scan reconstructed by MindCloudX AI, **(2)** Isaac Sim 6.2 3DGS photorealistic rendering and mesh-geometry physics detection, **(3)** ROS 2 Jazzy middleware where `sim_bridge_ros2` exposes real-robot-identical `/odin1/*` topics and TF to the ONS2 navigation stack, and **(4)** the Web Console and Foxglove Studio for operation and inspection. At the Sim-to-Real boundary, the physical Odin1 driver simply replaces `sim_bridge_ros2`; the navigation stack remains unchanged.
 
+<details>
+<summary><strong>ONS2 Algorithm Architecture</strong></summary>
+<p align="center"><img src="asset/display/ons2_algorithm_en.png" alt="ONS2 internal navigation stack architecture" width="100%"></p>
+
+**ONS2 internal navigation stack architecture.** Odin1 sensing feeds global A* planning with blind-spot memory and NeuPAN local MPC obstacle avoidance, coordinated by mission management — the exact stack that runs unchanged on real robots.
+</details>
+
 ### Track 2 — Tabletop Manipulation (`Fast-RUA`)
 
 <p align="center"><img src="asset/display/rua_architecture_en.jpeg" alt="Fast-RUA full-stack system architecture" width="100%"></p>
