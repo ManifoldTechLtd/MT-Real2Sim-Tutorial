@@ -112,6 +112,20 @@ English | [简体中文](README.zh-CN.md)
 
 ## New-User Quick Start: 3 Steps
 
+There are two installation paths:
+
+**Option 1: 1-Click Browser Setup Wizard (Recommended for End Users)**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/master/install.sh | bash
+```
+
+This single command clones the repository if needed and opens a guided setup wizard in the browser at `http://127.0.0.1:8768`, which performs hardware preflight checks, mirror selection, step-by-step installation with progress tracking, and desktop shortcut creation.
+
+**Option 2: Clone from GitHub & CLI Setup (for Developers)**
+
+Developers who intend to modify algorithms, robots, scenes, or WebUI code should clone the repository and follow the CLI setup described in the three steps below.
+
 ### Step 1 — One-Click Environment & Asset Installation
 
 ```bash
