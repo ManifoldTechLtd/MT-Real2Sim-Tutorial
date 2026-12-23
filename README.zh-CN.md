@@ -2,7 +2,7 @@
 
 # MT-Real2Sim（Isaac Sim 6.2）
 
-![version](https://img.shields.io/badge/version-0.2.1-blue)
+![version](https://img.shields.io/badge/version-0.2.1-blue) [![项目主页](https://img.shields.io/badge/%E9%A1%B9%E7%9B%AE%E4%B8%BB%E9%A1%B5-Project_Page-16a34a)](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/?lang=zh) [![ONS2 导航仓库](https://img.shields.io/badge/ONS2-%E5%AF%BC%E8%88%AA%E4%BB%93%E5%BA%93-6366f1)](https://github.com/ManifoldTechLtd/Odin-Nav-Stack2)
 
 <p align="center">
   <img src="asset/display/mt_r2st_logo.jpg" alt="MT-Real2Sim logo" height="80">
@@ -36,7 +36,7 @@
 
 ### 路线 1 — 移动导航（`ONS2`）
 
-<p align="center"><img src="asset/display/architecture.svg" alt="MT-Real2Sim ONS2 导航架构" width="100%"></p>
+<p align="center"><img src="asset/display/ons2_architecture_zh.jpg" alt="MT-Real2Sim ONS2 导航架构" width="100%"></p>
 
 **图 1. ONS2 移动导航架构。** 数据自底向上流经四个水平层：**(1)** 真实世界 Q9000 扫描并由 MindCloudX AI 重建，**(2)** Isaac Sim 6.2 3DGS 照片级渲染与 mesh 几何物理检测，**(3)** ROS 2 Jazzy 中间件层，`sim_bridge_ros2` 以与真实机器人完全一致的 `/odin1/*` 话题和 TF 接入 ONS2 导航栈，以及 **(4)** Web 控制台与 Foxglove Studio 操作/观测层。在 Sim-to-Real 边界，真机 Odin1 驱动只需替换 `sim_bridge_ros2`，导航算法栈保持不变。
 

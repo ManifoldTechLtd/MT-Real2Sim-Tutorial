@@ -2,7 +2,7 @@ English | [简体中文](README.zh-CN.md)
 
 # MT-Real2Sim (Isaac Sim 6.2)
 
-![version](https://img.shields.io/badge/version-0.2.1-blue)
+![version](https://img.shields.io/badge/version-0.2.1-blue) [![Project Page](https://img.shields.io/badge/Project_Page-Live_Showcase-16a34a)](https://manifoldtechltd.github.io/MT-Real2Sim-Tutorial/project_page/) [![ONS2 Stack](https://img.shields.io/badge/ONS2-Navigation_Stack-6366f1)](https://github.com/ManifoldTechLtd/Odin-Nav-Stack2)
 
 <p align="center">
   <img src="asset/display/mt_r2st_logo.jpg" alt="MT-Real2Sim logo" height="80">
@@ -36,7 +36,7 @@ English | [简体中文](README.zh-CN.md)
 
 ### Track 1 — Mobile Navigation (`ONS2`)
 
-<p align="center"><img src="asset/display/architecture.svg" alt="MT-Real2Sim ONS2 navigation architecture" width="100%"></p>
+<p align="center"><img src="asset/display/ons2_architecture_en.jpg" alt="MT-Real2Sim ONS2 navigation architecture" width="100%"></p>
 
 **Figure 1. ONS2 mobile-navigation architecture.** Data flows upward through four horizontal layers: **(1)** a real-world Q9000 scan reconstructed by MindCloudX AI, **(2)** Isaac Sim 6.2 3DGS photorealistic rendering and mesh-geometry physics detection, **(3)** ROS 2 Jazzy middleware where `sim_bridge_ros2` exposes real-robot-identical `/odin1/*` topics and TF to the ONS2 navigation stack, and **(4)** the Web Console and Foxglove Studio for operation and inspection. At the Sim-to-Real boundary, the physical Odin1 driver simply replaces `sim_bridge_ros2`; the navigation stack remains unchanged.
 
