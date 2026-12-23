@@ -69,6 +69,10 @@ export RUA_HARNESS_SRC=/path/to/Fast-RUA/harness/src
 | 扫描实景桌面 | `$DATASET_DIR` 内的 `rua_table_gaussroot.usdz`，挂载为 `/dataset/rua_table_gaussroot.usdz` | `real_table` 场景 |
 | Isaac Sim 镜像 | `r2s2r-isaac:6.2.0` | `docker/compose.arm62.yml` |
 
+> **VLM 与 SAM3 权重下载说明**：
+> - **Fast-RUA VLM（`Haodong082399/Fast-RUA-4B-SFT`）**：HuggingFace 公开权重，无需令牌即可直接自动下载。
+> - **SAM3（`facebook/sam3`）**：Meta **门控权限权重**。下载前请先在 <https://huggingface.co/facebook/sam3> 提交免费权限申请，在 <https://huggingface.co/settings/tokens> 生成 Read Token，然后在一键安装向导中填入（仅内存使用、不落盘），或命令行执行 `HF_TOKEN=hf_xxx huggingface-cli download facebook/sam3 --local-dir models/sam3/sam3`。若暂未通过审核，向导会自动跳过 SAM3、照常完成 ONS2 与 VLM 安装，通过后重跑即可补下。
+
 `compose.arm62.yml` 使用 host 网络并挂载：
 
 ```text
@@ -115,7 +119,7 @@ http://127.0.0.1:8766/#rua
 4. 选择深度模式：
    - `mesh_depth`：稠密 mesh 深度；
    - `lidar_depth`：仿 LiDAR 深度。
-5. 复位扫描桌面任务 `real_table`。
+5. 选择或复位任务：`pick_place`、`color_sort`、`drawer_sort`、`real_table`。
 6. 输入指令并点击 **运行 RUA 任务**。
 7. 检查：
    - 三路实时画面：外部 RGB、外部深度、腕部 RGB；
@@ -227,10 +231,11 @@ ${RUA_PYTHON:-python3} -m r2s2r.rua.runner \
 
 ## 4. 任务场景
 
-开源版 Fast-RUA 环境仅包含扫描桌面场景 **`real_table`**（`rua_table_gaussroot.usdz`）：
-
 | 任务 | 场景内容 | 示例指令 | 说明 |
 |---|---|---|---|
+| `pick_place` | 红/蓝/绿方块 + 黑色托盘 | `Put the red cube into the black tray` | 基础测量、抓取、搬运、释放。 |
+| `color_sort` | 红/蓝方块 + 红/蓝料盒 | `Sort the red and blue cubes into matching bins` | 多物体顺序操作。 |
+| `drawer_sort` | 方块 + 柜子/抽屉 | `Open the drawer and put the red cube inside` | 更难的关节交互；当前基准快照 0/4 成功，是回归改进目标。 |
 | `real_table` | 扫描桌面 `rua_table_gaussroot.usdz`、红盒、蓝/绿方块 | `Put the blue cube into the red box` | 照片级扫描场景；支持容器、堆叠与复合任务。 |
 
 对于自定义 Q9000 扫描桌面，使用 `tools/convert_q9000_scene.py --mode tabletop` 转换，并在 `r2s2r/configs/franka_rua_62.yaml` 中设置 `task: real_table` 与 `scene_usdz: /dataset/<name>_gaussroot.usdz`；`scene_position` 是可选对齐项。转换器会打印该片段，且不会覆盖配置文件。

@@ -69,6 +69,10 @@ The directory must contain the `rua_harness` package; the upstream Fast-RUA inst
 | Scanned tabletop | `rua_table_gaussroot.usdz` inside `$DATASET_DIR`, mounted as `/dataset/rua_table_gaussroot.usdz` | `real_table` scene |
 | Isaac Sim image | `r2s2r-isaac:6.2.0` | `docker/compose.arm62.yml` |
 
+> **Downloading VLM vs. SAM3 weights**:
+> - **Fast-RUA VLM (`Haodong082399/Fast-RUA-4B-SFT`)**: open access on HuggingFace — downloads directly with no token.
+> - **SAM3 (`facebook/sam3`)**: **gated model** controlled by Meta. Before downloading, request free access at <https://huggingface.co/facebook/sam3>, create a Read token at <https://huggingface.co/settings/tokens>, and pass it in the Setup Wizard (`HF_TOKEN`, memory-only) or run `HF_TOKEN=hf_xxx huggingface-cli download facebook/sam3 --local-dir models/sam3/sam3`. If access is still pending, the Setup Wizard skips SAM3 without blocking ONS2 or VLM setup.
+
 `compose.arm62.yml` uses host networking and mounts:
 
 ```text
@@ -115,7 +119,7 @@ http://127.0.0.1:8766/#rua
 4. Choose depth mode:
    - `mesh_depth` — dense mesh depth;
    - `lidar_depth` — LiDAR depth mode.
-5. Reset the scanned tabletop task `real_table`.
+5. Choose or reset a task: `pick_place`, `color_sort`, `drawer_sort`, or `real_table`.
 6. Enter an instruction and click **Run RUA Task**.
 7. Inspect:
    - three live channels: external RGB, external depth, wrist RGB;
@@ -227,10 +231,11 @@ Useful options:
 
 ## 4. Task scenarios
 
-The open-source Fast-RUA environment ships with the scanned tabletop scene **`real_table`** (`rua_table_gaussroot.usdz`) as the sole included environment:
-
 | Task | Scene contents | Example instruction | Notes |
 |---|---|---|---|
+| `pick_place` | red/blue/green cubes + black tray | `Put the red cube into the black tray` | Basic measurement, grasp, transport, release. |
+| `color_sort` | red/blue cubes + red/blue bins | `Sort the red and blue cubes into matching bins` | Multi-object sequential manipulation. |
+| `drawer_sort` | cubes + cabinet/drawer | `Open the drawer and put the red cube inside` | Harder articulated interaction; current benchmark snapshot is 0/4 successful and is a regression target. |
 | `real_table` | scanned tabletop `rua_table_gaussroot.usdz`, red box, blue/green cubes | `Put the blue cube into the red box` | Photorealistic scanned scene; supports container, stacking, and compound tasks. |
 
 For a custom Q9000 scanned tabletop, convert it with `tools/convert_q9000_scene.py --mode tabletop` and set `task: real_table` plus `scene_usdz: /dataset/<name>_gaussroot.usdz` in `r2s2r/configs/franka_rua_62.yaml`; `scene_position` is optional alignment. The converter prints this snippet and does not overwrite the config.

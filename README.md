@@ -160,6 +160,8 @@ If the release provides `inspection_rm_v2.usdz`, the helper automatically repack
 | `Fast-RUA-4B-SFT` | Fast-RUA VLM | `models/Fast-RUA-4B-SFT/` |
 | `sam3` | SAM3 segmentation | `models/sam3/` |
 
+> **Fast-RUA model access note (VLM vs. SAM3)**: `Haodong082399/Fast-RUA-4B-SFT` (VLM) is public and downloads automatically. `facebook/sam3` is a **gated Meta model** on HuggingFace — each user needs to (1) request free access at <https://huggingface.co/facebook/sam3>, (2) generate a Read token at <https://huggingface.co/settings/tokens>, and (3) enter it in the Browser Setup Wizard (or export `HF_TOKEN`). If you only use **ONS2 Navigation**, no HuggingFace token is needed.
+
 ### Step 2 — One-Click Q9000 Scan Conversion
 
 You can start immediately with the built-in RM arena and synthetic RUA tasks — no scan is required. When you have your own **Q9000 + MindCloudX AI** export (`3dgs.ply`, `mesh.ply`, `cloud.pcd`), convert it in one click using either interface:

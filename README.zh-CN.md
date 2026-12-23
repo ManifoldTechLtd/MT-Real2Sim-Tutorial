@@ -160,6 +160,8 @@ cd MT-Real2Sim-Tutorial
 | `Fast-RUA-4B-SFT` | Fast-RUA VLM | `models/Fast-RUA-4B-SFT/` |
 | `sam3` | SAM3 分割 | `models/sam3/` |
 
+> **Fast-RUA 模型权重说明（VLM 与 SAM3）**：VLM 权重（`Haodong082399/Fast-RUA-4B-SFT`）为**公开模型**，可直接自动下载；而 **SAM3（`facebook/sam3`）为 Meta 门控权重**，需用户本人提前免费申请：① 打开 <https://huggingface.co/facebook/sam3> 同意协议并提交权限申请；② 前往 <https://huggingface.co/settings/tokens> 生成一个 Read Token；③ 在浏览器安装向导中填入（或终端设置 `HF_TOKEN`）。如果只体验 **ONS2 移动导航**，无需申请任何 HuggingFace 权限。
+
 ### 第 2 步 — 一键转换 Q9000 扫描场景
 
 无需扫描也可以直接使用内置 RM 场地和合成 RUA 任务。当你拥有自己的 **Q9000 + MindCloudX AI** 导出文件（`3dgs.ply`、`mesh.ply`、`cloud.pcd`）后，可通过任一方式一键转换：
