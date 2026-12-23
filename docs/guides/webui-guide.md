@@ -58,7 +58,7 @@ The two workspace tabs are independent views over the same local console server:
 
 ### 2.2 Launch Control details
 
-1. **Scene** — choose a built-in or converted scene, such as the RM arena or a Q9000-derived scene.
+1. **Scene** — choose a built-in or converted scene, such as the RM scene or a Q9000-derived scene.
 2. **Robot** — choose `Go2`, `RoboMaster`, `kinematic_car`, or `Spot`.
 3. **Mode**:
    - `teleop`: manual keyboard / `/cmd_vel` operation. ONS2 autonomy is not launched, but sensor topics remain available.
@@ -86,7 +86,7 @@ The first launch can take **3–5 minutes** because NuRec assets and shaders are
 
 ### 2.4 First-time 3-step workflow
 
-1. **Teleop smoke test** — choose the RM arena, `Go2`, and `teleop`; click `Launch`; confirm frame and sensor counters advance, then drive with the documented keyboard controls or send `/cmd_vel`.
+1. **Teleop smoke test** — choose the RM scene, `Go2`, and `teleop`; click `Launch`; confirm frame and sensor counters advance, then drive with the documented keyboard controls or send `/cmd_vel`.
 2. **Record a short demo** — in the Recording card, choose clean output directories and record a short `.mcap` or `.mp4` clip.
 3. **Run one autonomous waypoint** — restart in `ons2` mode, load the map, add one waypoint, and click `Run Last Point Only`.
 

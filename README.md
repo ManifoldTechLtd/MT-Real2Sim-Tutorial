@@ -28,7 +28,7 @@ English | [简体中文](README.zh-CN.md)
 - `[2026-12-19]` `[v0.2.1]` **RUA Web Console Workspace**: one-click launch for Arm Sim `:18400` + SAM3 `:18300` + VLM `:18080`, 3-channel live video, manual arm control, turn-by-turn reasoning trace, episode replay, benchmark export, and HD recording.
 - `[2026-12-17]` `[v0.2.0]` **Isaac Sim 6.2 + RT2 + NuRec 3DGS**: 1:1 photorealistic 3DGS rendering with invisible `mesh.usd` collision and LiDAR geometry.
 - `[2026-12-17]` `[v0.2.0]` **Bilingual Web Console (EN / 中文)**: one-click launch, custom spawn `(X, Y, Yaw)`, batch scene conversion, bag/video recording, and waypoint control.
-- `[2026-12-17]` `[v0.2.0]` **RoboMaster Sentry & Kinematic Acceleration Smoothing**: PB2025 visual model with acceleration/deceleration smoothing and full ONS2 navigation integration.
+- `[2026-12-17]` `[v0.2.0]` **RoboMaster Sentry & Kinematic Acceleration Smoothing**: sentry visual model with acceleration/deceleration smoothing and full ONS2 navigation integration.
 - `[2026-12-17]` `[v0.2.0]` **Third-Person Follow Camera**: `view_cam` tracks the robot stably while preserving manual orbit and zoom in the viewport.
 
 ---
@@ -81,7 +81,7 @@ English | [简体中文](README.zh-CN.md)
 
 ### Mobile Navigation (ONS2)
 
-- **RM Competition Arena Included**: a default RM arena `.usdz` scene ships with stairs, flat ground, ramps, and obstacles for immediate testing.
+- **RM Competition Scene Included**: a default RM `.usdz` scene ships with stairs, flat ground, ramps, and obstacles for immediate testing.
 - **Multi-Robot Support**: **Unitree Go2** (MoE-CTS RL locomotion), **RoboMaster**, **kinematic_car**, and **Spot** share ROS 2 topics and TF frames.
 - **Sim-to-Real Interface Parity**: `/odin1/cloud_slam`, `/odin1/depth`, `/odin1/image/compressed`, `/odin1/imu`, `/odin1/odometry`, `/cmd_vel`, `/tf` match the real Odin1 sensor suite.
 - **ONS2 Waypoint Missions**: load maps, click waypoints, and run multi-waypoint autonomous navigation directly in the Web Console or Foxglove.
@@ -110,7 +110,7 @@ English | [简体中文](README.zh-CN.md)
 | Robot switching & customization | [`docs/ons2/robot-customization.md`](docs/ons2/robot-customization.md) |
 | Tuning, scene conversion & troubleshooting | [`docs/ons2/tuning-and-maintenance.md`](docs/ons2/tuning-and-maintenance.md) |
 | Simulator ↔ ONS2 interface contract | [`docs/ons2/simulation-interface.md`](docs/ons2/simulation-interface.md) |
-| RM arena & RoboMaster assets | [`assets/rm/README.md`](assets/rm/README.md) |
+| RM & RoboMaster assets | [`assets/rm/README.md`](assets/rm/README.md) |
 | RUA architecture & code map | [`docs/rua/architecture.md`](docs/rua/architecture.md) |
 | RUA data interfaces & port contracts | [`docs/rua/api-and-interfaces.md`](docs/rua/api-and-interfaces.md) |
 | RUA deployment, quick start & troubleshooting | [`docs/rua/deployment-and-quickstart.md`](docs/rua/deployment-and-quickstart.md) |
@@ -171,7 +171,7 @@ If the release provides `inspection_rm_v2.usdz`, the helper automatically repack
 
 ### Step 2 — One-Click Q9000 Scan Conversion
 
-You can start immediately with the built-in RM arena and synthetic RUA tasks — no scan is required. When you have your own **Q9000 + MindCloudX AI** export (`3dgs.ply`, `mesh.ply`, `cloud.pcd`), convert it in one click using either interface:
+You can start immediately with the built-in RM scene and synthetic RUA tasks — no scan is required. When you have your own **Q9000 + MindCloudX AI** export (`3dgs.ply`, `mesh.ply`, `cloud.pcd`), convert it in one click using either interface:
 
 - **Web Console (recommended)**: open `http://127.0.0.1:8766` → **Batch Conversion** → point to your export folder → **Scan** → **Start Batch Conversion**.
 - **One-line CLI**:

@@ -12,7 +12,7 @@ Use this page as the reading map for the `docs/` directory. Start with the visua
 |---|---|
 | [Web Console Visual Guide](guides/webui-guide.md) | Full bilingual walkthrough of every navigation and manipulation panel, first-time workflows, outputs, and FAQ. |
 | [Q9000 Scanning & One-Click Scene Conversion](guides/q9000-scanning-guide.md) | How to scan with Q9000/Pocket scanners, export through MindCloudX AI, organize files, convert scenes, and verify the result. |
-| [RM Arena & RoboMaster Assets](../assets/rm/README.md) | Built-in RM arena asset usage, attribution, conversion notes, and data-license boundaries. |
+| [RM & RoboMaster Assets](../assets/rm/README.md) | Built-in RM scene asset usage, attribution, conversion notes, and data-license boundaries. |
 
 Recommended first path:
 
