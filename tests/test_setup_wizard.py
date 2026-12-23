@@ -449,3 +449,26 @@ class WebuiFirstRunTests(unittest.TestCase):
         html = (REPO / "webui" / "static" / "index.html").read_text()
         for sym in ("btnFirstRunOns2", "btnFirstRunRua", "firstRunOns2Demo", "firstRunRuaDemo"):
             self.assertIn(sym, html)
+
+
+def test_hf_cache_has_rejects_partial_download(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    cache = tmp_path / ".cache" / "huggingface" / "hub" / "models--org--demo"
+    snap = cache / "snapshots" / "rev1"
+    blobs = cache / "blobs"
+    snap.mkdir(parents=True)
+    blobs.mkdir(parents=True)
+    # 1. Partial sharded checkpoint (missing shard 2) must return False
+    (snap / "model.safetensors.index.json").write_text(json.dumps({
+        "weight_map": {"a": "model-00001-of-00002.safetensors", "b": "model-00002-of-00002.safetensors"}
+    }))
+    (snap / "model-00001-of-00002.safetensors").write_bytes(b"x")
+    assert wiz._hf_cache_has("org/demo") is False
+    # 2. Complete shards but lingering .incomplete blob must return False
+    (snap / "model-00002-of-00002.safetensors").write_bytes(b"y")
+    inc = blobs / "abc.incomplete"
+    inc.write_bytes(b"part")
+    assert wiz._hf_cache_has("org/demo") is False
+    # 3. Complete shards and no .incomplete blob returns True
+    inc.unlink()
+    assert wiz._hf_cache_has("org/demo") is True

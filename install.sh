@@ -71,15 +71,20 @@ if [ -z "$REPO_DIR" ]; then
     err "git not found. On Ubuntu/Debian: sudo apt install git"
     exit 1
   fi
-  if [ -d "$TARGET_DIR/.git" ]; then
+  if [ -d "$TARGET_DIR/.git" ] && [ -f "$TARGET_DIR/scripts/setup_wizard.py" ]; then
     info "existing checkout found at $TARGET_DIR — using it as-is (no overwrite)"
     REPO_DIR="$TARGET_DIR"
   elif [ -e "$TARGET_DIR" ] && [ -n "$(ls -A "$TARGET_DIR" 2>/dev/null)" ]; then
-    err "$TARGET_DIR exists and is not a git checkout; choose another --dir or clean it manually"
+    err "$TARGET_DIR exists and is incomplete or not a valid checkout; remove it or pass --dir <path>"
     exit 1
   else
+    TMP_CLONE="${TARGET_DIR}.tmp.$$"
+    trap 'rm -rf "$TMP_CLONE"' EXIT INT TERM
     info "cloning $REPO_URL into $TARGET_DIR"
-    git clone --depth 1 "$REPO_URL" "$TARGET_DIR"
+    git clone --depth 1 "$REPO_URL" "$TMP_CLONE"
+    rm -rf "$TARGET_DIR"
+    mv "$TMP_CLONE" "$TARGET_DIR"
+    trap - EXIT INT TERM
     REPO_DIR="$TARGET_DIR"
   fi
 fi

@@ -69,7 +69,9 @@ def _write_state(data):
         merged = _read_state()
         merged.update(data)
         merged.pop("hf_token", None)  # never persist tokens
-        STATE_FILE.write_text(json.dumps(merged, ensure_ascii=False, indent=2))
+        tmp = STATE_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(merged, ensure_ascii=False, indent=2))
+        tmp.replace(STATE_FILE)
     except Exception:
         pass
 
@@ -253,7 +255,31 @@ def _hf_cache_has(repo_id):
     if not cache.exists():
         return False
     try:
-        return any(cache.rglob("*.safetensors")) or any(cache.rglob("*.bin")) or any(cache.rglob("*.onnx"))
+        blobs = cache / "blobs"
+        if blobs.exists() and any(blobs.glob("*.incomplete")):
+            return False
+        snaps_dir = cache / "snapshots"
+        if not snaps_dir.exists():
+            return False
+        for snap in snaps_dir.iterdir():
+            if not snap.is_dir():
+                continue
+            idx = snap / "model.safetensors.index.json"
+            if idx.exists():
+                weight_map = json.loads(idx.read_text()).get("weight_map") or {}
+                shards = set(weight_map.values())
+                if shards and all((snap / sh).exists() for sh in shards):
+                    return True
+                continue
+            has_weights = (
+                any(snap.rglob("*.safetensors"))
+                or any(snap.rglob("*.bin"))
+                or any(snap.rglob("*.onnx"))
+                or any(snap.rglob("*.pt"))
+            )
+            if has_weights and (snap / "config.json").exists():
+                return True
+        return False
     except Exception:
         return False
 

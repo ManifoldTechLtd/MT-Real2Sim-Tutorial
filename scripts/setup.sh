@@ -304,7 +304,9 @@ init_assets() {
       if [[ -e "$dest" ]]; then
         warn "keeping existing $dest; not overwriting"
       else
-        cp -a "$f" "$dest"
+        local part="${dest}.part"
+        rm -f "$part"
+        cp -a "$f" "$part" && mv -f "$part" "$dest"
         log "copied $base -> $dest"
       fi
       found=$((found+1))
