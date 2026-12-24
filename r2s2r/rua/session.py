@@ -60,6 +60,8 @@ def evaluate_instruction_success(task_name: str, instruction: str, state: dict) 
     stack_m = re.search(r"\b(above|on\s+top\s+of|onto|stack(?:\s+the)?)\b", text)
     has_multi = bool(re.search(r"\b(and\s+then|then|both|after\s+that|also)\b", text)) or (mentions_green and mentions_blue)
 
+    if task_name in ("real_table_apple", "real_table_hanoi"):
+        return True, bool(state.get("success"))
     if task_name != "real_table":
         if stack_m or re.search(r"\b(and\s+then|then|both|after\s+that|also)\b", text):
             return False, None

@@ -273,6 +273,8 @@
         <div class="row">
           <label data-i18n="ruaEnvLabel">仿真环境</label>
           <button class="small" id="sceneRealTableBtn" onclick="ruaSwitchScene('real_table')" data-i18n="envRealTable">实景扫描桌面 (real_table)</button>
+          <button class="small" id="sceneAppleBtn" onclick="ruaSwitchScene('real_table_apple')" data-i18n="envApple">实景桌面 · 苹果 (apple)</button>
+          <button class="small" id="sceneHanoiBtn" onclick="ruaSwitchScene('real_table_hanoi')" data-i18n="envHanoi">实景桌面 · 汉诺塔 (hanoi)</button>
           <button class="small" id="scenePickPlaceBtn" onclick="ruaSwitchScene('pick_place')" data-i18n="envPickPlace">默认桌面 (pick_place)</button>
           <button class="small" id="sceneColorSortBtn" onclick="ruaSwitchScene('color_sort')" data-i18n="envColorSort">颜色分拣 (color_sort)</button>
           <button class="small" id="sceneDrawerSortBtn" onclick="ruaSwitchScene('drawer_sort')" data-i18n="envDrawerSort">抽屉任务 (drawer_sort)</button>
@@ -523,7 +525,7 @@ const I18N = {
     dualCam: '双 Odin1 (外部 + 腕部 Odin1)', depthMode: '深度模式', meshDepth: 'Odin深度', lidarDepth: '', poseSourceLabel: 'Pose 来源', poseOdin: 'Odin1 Pose 驱动', poseFk: '',
     liveTurnsTitle: '实时步骤',
     presetRealTable: '实景桌面: 蓝块→红盒', recIdle: '未录制', recRecording: '录制中 · frames {n}', waitingTask: '等待任务运行...', idleWaiting: 'IDLE · 等待任务运行...', doneTurns: '完成: {res} · {n} 轮 · {s}s',
-    ruaEnvLabel: '仿真环境', envRealTable: '实景扫描桌面 (real_table)', envPickPlace: '默认桌面 (pick_place)', envColorSort: '颜色分拣 (color_sort)', envDrawerSort: '抽屉任务 (drawer_sort)',
+    ruaEnvLabel: '仿真环境', envRealTable: '实景扫描桌面 (real_table)', envApple: '实景桌面 · 苹果 (apple)', envHanoi: '实景桌面 · 汉诺塔 (hanoi)', envPickPlace: '默认桌面 (pick_place)', envColorSort: '颜色分拣 (color_sort)', envDrawerSort: '抽屉任务 (drawer_sort)',
     sceneLabel: '场景', resetScene: '重置场景', odinRgbTitle: 'Odin1 主视角 RGB', odinDepthTitle: 'Odin1 深度彩色图',
     wristTitle: '腕部 Odin1 RGB', wristClosed: '已关闭 · 单 Odin 对比模式', armManualTitle: '机械臂状态 & 手动操作 + 单 Odin 数据录制',
     gripOpen: '打开夹爪', gripClose: '闭合夹爪', measureBtn: '测距精度检验 (SAM3 vs GT)',
@@ -629,7 +631,7 @@ const I18N = {
     dualCam: 'Dual Odin1 (external + wrist Odin1)', depthMode: 'Depth mode', meshDepth: 'Odin Depth', lidarDepth: '', poseSourceLabel: 'Pose source', poseOdin: 'Odin1 Pose driven', poseFk: '',
     liveTurnsTitle: 'Live Turns',
     presetRealTable: 'Real Table: Blue → Red Box', recIdle: 'Idle', recRecording: 'Recording · frames {n}', waitingTask: 'Waiting for task...', idleWaiting: 'IDLE · Waiting for task...', doneTurns: 'Done: {res} · {n} turns · {s}s',
-    ruaEnvLabel: 'Scene', envRealTable: 'Scanned Table (real_table)', envPickPlace: 'Default Table (pick_place)', envColorSort: 'Color Sort (color_sort)', envDrawerSort: 'Drawer Sort (drawer_sort)',
+    ruaEnvLabel: 'Scene', envRealTable: 'Scanned Table (real_table)', envApple: 'Scanned Table · Apple', envHanoi: 'Scanned Table · Hanoi', envPickPlace: 'Default Table (pick_place)', envColorSort: 'Color Sort (color_sort)', envDrawerSort: 'Drawer Sort (drawer_sort)',
     sceneLabel: 'Scene', resetScene: 'Reset Scene', odinRgbTitle: 'Odin1 Primary RGB', odinDepthTitle: 'Odin1 Depth',
     wristTitle: 'Wrist Odin1 RGB', wristClosed: 'Disabled · single-Odin comparison mode', armManualTitle: 'Arm Status & Manual Control + Single-Odin Recording',
     gripOpen: 'Open Gripper', gripClose: 'Close Gripper', measureBtn: 'Measure Accuracy (SAM3 vs GT)',
@@ -1311,6 +1313,9 @@ async function ruaPreset(i) {
 }
 async function ruaSwitchScene(task) {
   RUA.currentTask = task;
+  if (task === 'real_table_apple') $('instrInput').value = 'Put the red apple into the red box';
+  else if (task === 'real_table_hanoi') $('instrInput').value = 'Move the blue disc to the right pad';
+  else if (task === 'real_table') $('instrInput').value = 'Put the blue cube into the red box';
   toast('切换环境中: ' + task + ' ...');
   const r = await api('/api/rua/arm', {op: 'reset', task});
   toast(r.ok ? ('环境已切换: ' + task) : (r.error || 'reset failed'));
@@ -1434,6 +1439,8 @@ function updateModeButtons(st) {
   $('poseOdinBtn').classList.toggle('mode-active', ps === 'odin_pose');
   const tk = st.task || RUA.currentTask || '';
   $('sceneRealTableBtn').classList.toggle('mode-active', tk === 'real_table');
+  if ($('sceneAppleBtn')) $('sceneAppleBtn').classList.toggle('mode-active', tk === 'real_table_apple');
+  if ($('sceneHanoiBtn')) $('sceneHanoiBtn').classList.toggle('mode-active', tk === 'real_table_hanoi');
   $('scenePickPlaceBtn').classList.toggle('mode-active', tk === 'pick_place');
   $('sceneColorSortBtn').classList.toggle('mode-active', tk === 'color_sort');
   $('sceneDrawerSortBtn').classList.toggle('mode-active', tk === 'drawer_sort');

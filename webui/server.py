@@ -51,14 +51,18 @@ EVENTS_FILE = RUNTIME / "events.jsonl"
 LAST_FILE = RUNTIME / "last_launch.json"
 RECORDS_FILE = RUNTIME / "recordings.json"
 TASKS_FILE = RUNTIME / "tasks.json"
-_DEFAULT_DATASET_DIR = REPO / "dataset"
-DATASET_DIR = Path(os.environ.get("DATASET_DIR", str(_DEFAULT_DATASET_DIR)))
-_DEFAULT_COMPOSE_RUN62 = REPO / "docker" / "compose.isaac62.yml"
-COMPOSE_RUN62 = os.environ.get("COMPOSE_RUN62") or str(_DEFAULT_COMPOSE_RUN62)
+_DEFAULT_DATASET_DIR = REPO.parent / "base_inspection" / "MT-Real2Sim-Tutorial" / "dataset"
+DATASET_DIR = Path(os.environ["DATASET_DIR"]) if os.environ.get("DATASET_DIR") else (
+    _DEFAULT_DATASET_DIR if _DEFAULT_DATASET_DIR.exists() else REPO / "dataset"
+)
+_DEFAULT_COMPOSE_RUN62 = Path.home() / "isaac62_prep" / "docker" / "compose.run62.yml"
+COMPOSE_RUN62 = os.environ.get("COMPOSE_RUN62") or (
+    str(_DEFAULT_COMPOSE_RUN62) if _DEFAULT_COMPOSE_RUN62.exists() else str(REPO / "docker" / "compose.isaac62.yml")
+)
 COMPOSE_ROS2 = REPO / "docker" / "docker-compose.yml"
 SIM_CONTAINER = "isaac_nav_isaac62"
 ROS2_CONTAINER = "isaac_nav_ros2"
-ONS2_ROOT = os.environ.get("ONS2_ROOT", str(REPO.parent / "Odin-Nav-Stack2"))
+ONS2_ROOT = os.environ.get("ONS2_ROOT", str(REPO.parent / "nav_sim_wt"))
 APP_VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").exists() else "0.2.1"
 ALLOWED_FILE_ROOTS = [REPO, DATASET_DIR, Path.home(), Path.home() / "视频", Path.home() / "下载"]
 NAME_RE = re.compile(r"^[a-z0-9_]{2,40}$")
@@ -986,7 +990,7 @@ def batch_worker(task, payload):
 
 def render_scene_config(name, usdz_name, pos_z, spawn):
     sx, sy = float(spawn[0]), float(spawn[1])
-    return f"""# 由 webui 生成 — Isaac Sim 6.2 场景配置
+    return f"""# 由 webui 生成 — Isaac Sim 6.2 场景配置（内部实验分支）
 simulation:
   headless: false
   auto_play: true
@@ -1190,7 +1194,10 @@ def scene_map_yaml(scene_name):
 RUA_RECORDS_DIR = RUNTIME / "rua_records"
 RUA_RECORDS_DIR.mkdir(parents=True, exist_ok=True)
 RUA_COMPOSE = REPO / "docker" / "compose.arm62.yml"
-RUA_PYTHON_BIN = os.environ.get("RUA_PYTHON") or sys.executable
+_DEFAULT_MHM_PYTHON = Path.home() / "miniconda3" / "envs" / "mhm" / "bin" / "python"
+MHM_PYTHON = os.environ.get("RUA_PYTHON") or (
+    str(_DEFAULT_MHM_PYTHON) if _DEFAULT_MHM_PYTHON.exists() else sys.executable
+)
 RUA_XAUTH = os.environ.get("XAUTHORITY") or ("/run/user/1000/gdm/Xauthority" if Path("/run/user/1000/gdm/Xauthority").is_file() else "")
 RUA_ARM = "http://127.0.0.1:18400"
 RUA_SAM3 = "http://127.0.0.1:18300"
@@ -1474,7 +1481,7 @@ def rua_stack(payload):
                 result["sam3"] = {"already": True, "pids": rua_find_pids("sam3_hf_server.py")}
             else:
                 log = open("/tmp/rua_sam3_hf_server.log", "ab")
-                proc = subprocess.Popen([RUA_PYTHON_BIN, str(REPO / "r2s2r" / "rua" / "sam3_hf_server.py"), "--port", "18300"],
+                proc = subprocess.Popen([MHM_PYTHON, str(REPO / "r2s2r" / "rua" / "sam3_hf_server.py"), "--port", "18300"],
                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                         cwd=str(REPO), start_new_session=True)
                 result["sam3"] = {"starting": True, "pid": proc.pid}
@@ -1483,7 +1490,7 @@ def rua_stack(payload):
                 result["vlm"] = {"already": True, "pids": rua_find_pids("vlm_server.py")}
             else:
                 log = open("/tmp/rua_vlm_server.log", "ab")
-                proc = subprocess.Popen([RUA_PYTHON_BIN, str(REPO / "r2s2r" / "rua" / "vlm_server.py"), "--port", "18080"],
+                proc = subprocess.Popen([MHM_PYTHON, str(REPO / "r2s2r" / "rua" / "vlm_server.py"), "--port", "18080"],
                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                         cwd=str(REPO), start_new_session=True)
                 result["vlm"] = {"starting": True, "pid": proc.pid}
@@ -1569,8 +1576,8 @@ def rua_arm(payload):
     if op == "home":
         return {"ok": True, "result": rua_json(RUA_ARM + "/home", payload={}, timeout=180)}
     if op == "reset":
-        task = payload.get("task", "real_table")
-        if task not in ("pick_place", "color_sort", "drawer_sort", "real_table"):
+        task = payload.get("task", "pick_place")
+        if task not in ("pick_place", "color_sort", "drawer_sort", "real_table", "real_table_apple", "real_table_hanoi"):
             raise ValueError("invalid task")
         out = rua_json(RUA_ARM + "/reset", payload={"task": task}, timeout=60)
         home = rua_json(RUA_ARM + "/home", payload={}, timeout=180)
@@ -1641,7 +1648,7 @@ print(json.dumps({"objects": rows}))
                                "object_positions": st.get("object_positions") or {}}))
     env = dict(os.environ)
     env["PYTHONPATH"] = str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
-    p = subprocess.run([RUA_PYTHON_BIN, "-c", script], capture_output=True, text=True,
+    p = subprocess.run([MHM_PYTHON, "-c", script], capture_output=True, text=True,
                        timeout=150, cwd=str(REPO), env=env)
     if p.returncode != 0:
         raise RuntimeError("measure_test failed: " + (p.stderr or p.stdout)[-500:])
@@ -1814,8 +1821,8 @@ def rua_episode_start(payload):
         proc = RUA_EPISODE.get("proc")
         if proc is not None and proc.poll() is None:
             raise ValueError("episode already running")
-        instruction = str(payload.get("instruction") or "Put the blue cube into the red box")
-        task = str(payload.get("task") or "real_table")
+        instruction = str(payload.get("instruction") or "Put the red cube into the black tray")
+        task = str(payload.get("task") or "pick_place")
         camera_mode = str(payload.get("camera_mode") or "single_odin")
         depth_mode = str(payload.get("depth_mode") or "mesh_depth")
         pose_source = str(payload.get("pose_source") or "odin_pose")
@@ -1831,7 +1838,7 @@ def rua_episode_start(payload):
         run_dir = RUA_RECORDS_DIR / run_id
         run_dir.mkdir(parents=True, exist_ok=True)
         log_path = run_dir / "runner.log"
-        cmd = [RUA_PYTHON_BIN, "-m", "r2s2r.rua.runner", "--task", task, "--instruction", instruction,
+        cmd = [MHM_PYTHON, "-m", "r2s2r.rua.runner", "--task", task, "--instruction", instruction,
                "--camera-mode", camera_mode, "--depth-mode", depth_mode, "--pose-source", pose_source,
                "--max-turns", str(int(payload.get("max_turns", 10))),
                "--vlm-url", str(payload.get("vlm_url") or RUA_VLM + "/v1"),

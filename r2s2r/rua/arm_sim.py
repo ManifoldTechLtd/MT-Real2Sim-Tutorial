@@ -92,6 +92,8 @@ for _p in glob.glob("/isaac-sim/exts/isaacsim.robot_motion.pink/pip_prebundle/cm
 
 TABLE_TOP_Z = 0.0
 WORKSPACE = {"x": (-0.34, 0.80), "y": (-0.45, 0.45), "z": (0.005, 0.75)}
+REAL_TABLE_TASKS = ("real_table", "real_table_apple", "real_table_hanoi")
+VALID_TASKS = ("pick_place", "color_sort", "drawer_sort", "real_table", "real_table_apple", "real_table_hanoi")
 TCP_OFFSET = np.array([0.0, 0.0, 0.1034], dtype=np.float64)
 # Tool columns in panda_hand coordinates: approach=+Z, finger line=+Y, cross=approach x finger=-X.
 HAND_TO_TOOL = np.array([[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
@@ -644,6 +646,79 @@ class ArmSim:
         drive.CreateDampingAttr().Set(20.0)
         drive.CreateMaxForceAttr().Set(20.0)
 
+        # Apple: rigid Xform root with a squashed sphere body plus visual-only stem/leaf.
+        apple = define_prim("/World/objects/apple", "Xform")
+        set_prim_pose("/World/objects/apple", (0.5, 0.55, -1.5))
+        UsdPhysics.RigidBodyAPI.Apply(apple)
+        apple_mass = UsdPhysics.MassAPI.Apply(apple)
+        apple_mass.CreateMassAttr(0.08)
+        self.object_paths["apple"] = "/World/objects/apple"
+        body = UsdGeom.Sphere.Define(self.stage, "/World/objects/apple/body")
+        body.CreateRadiusAttr(0.031)
+        body_xf = UsdGeom.Xformable(body)
+        body_xf.ClearXformOpOrder()
+        body_xf.AddScaleOp().Set(Gf.Vec3d(1.0, 1.0, 0.90))
+        body.CreateDisplayColorAttr([Gf.Vec3f(0.86, 0.08, 0.07)])
+        body_prim = body.GetPrim()
+        UsdPhysics.CollisionAPI.Apply(body_prim)
+        self._bind_friction(body_prim, 1.8, 1.8)
+        stem = UsdGeom.Cylinder.Define(self.stage, "/World/objects/apple/stem")
+        stem.CreateRadiusAttr(0.003)
+        stem.CreateHeightAttr(0.016)
+        stem_xf = UsdGeom.Xformable(stem)
+        stem_xf.ClearXformOpOrder()
+        stem_xf.AddTranslateOp().Set(Gf.Vec3d(0.0, 0.0, 0.030))
+        stem.CreateDisplayColorAttr([Gf.Vec3f(0.36, 0.20, 0.08)])
+        leaf = UsdGeom.Cube.Define(self.stage, "/World/objects/apple/leaf")
+        leaf.GetSizeAttr().Set(1.0)
+        leaf_xf = UsdGeom.Xformable(leaf)
+        leaf_xf.ClearXformOpOrder()
+        leaf_xf.AddTranslateOp().Set(Gf.Vec3d(0.011, 0.0, 0.033))
+        leaf_xf.AddRotateZOp().Set(25.0)
+        leaf_xf.AddScaleOp().Set(Gf.Vec3d(0.018, 0.009, 0.0025))
+        leaf.CreateDisplayColorAttr([Gf.Vec3f(0.14, 0.62, 0.14)])
+
+        # Tower of Hanoi: static wood base with 3 low-profile target pads, plus 3 graduated rigid discs.
+        hanoi = define_prim("/World/objects/hanoi_base", "Xform")
+        set_prim_pose("/World/objects/hanoi_base", (0.4, 0.0, -2.0))
+        self.static_paths["hanoi_base"] = "/World/objects/hanoi_base"
+        self._box("/World/objects/hanoi_base/plank", (0.0, 0.0, 0.005), (0.11, 0.40, 0.010), (0.58, 0.38, 0.20), rigid=False, friction=1.4)
+        for pad_y in (-0.14, 0.0, 0.14):
+            pad_tag = str(pad_y).replace("-", "n").replace(".", "p")
+            pad = UsdGeom.Cylinder.Define(self.stage, "/World/objects/hanoi_base/pad_" + pad_tag)
+            pad.CreateRadiusAttr(0.036)
+            pad.CreateHeightAttr(0.003)
+            pad_xf = UsdGeom.Xformable(pad)
+            pad_xf.ClearXformOpOrder()
+            pad_xf.AddTranslateOp().Set(Gf.Vec3d(0.0, float(pad_y), 0.011))
+            pad.CreateDisplayColorAttr([Gf.Vec3f(0.24, 0.18, 0.12)])
+            pin = UsdGeom.Cylinder.Define(self.stage, "/World/objects/hanoi_base/pin_" + pad_tag)
+            pin.CreateRadiusAttr(0.006)
+            pin.CreateHeightAttr(0.008)
+            pin_xf = UsdGeom.Xformable(pin)
+            pin_xf.ClearXformOpOrder()
+            pin_xf.AddTranslateOp().Set(Gf.Vec3d(0.0, float(pad_y), 0.013))
+            pin.CreateDisplayColorAttr([Gf.Vec3f(0.24, 0.18, 0.12)])
+        disc_specs = {
+            "hanoi_large": (0.031, (0.88, 0.12, 0.12), (0.45, 0.55, -1.5)),
+            "hanoi_medium": (0.024, (0.12, 0.72, 0.22), (0.52, 0.55, -1.5)),
+            "hanoi_small": (0.017, (0.12, 0.36, 0.92), (0.59, 0.55, -1.5)),
+        }
+        for dname, (radius, color, parked) in disc_specs.items():
+            root = define_prim("/World/objects/" + dname, "Xform")
+            set_prim_pose("/World/objects/" + dname, parked)
+            UsdPhysics.RigidBodyAPI.Apply(root)
+            dmass = UsdPhysics.MassAPI.Apply(root)
+            dmass.CreateMassAttr(0.06)
+            self.object_paths[dname] = "/World/objects/" + dname
+            disc = UsdGeom.Cylinder.Define(self.stage, "/World/objects/" + dname + "/disc")
+            disc.CreateRadiusAttr(radius)
+            disc.CreateHeightAttr(0.022)
+            disc.CreateDisplayColorAttr([Gf.Vec3f(*color)])
+            disc_prim = disc.GetPrim()
+            UsdPhysics.CollisionAPI.Apply(disc_prim)
+            self._bind_friction(disc_prim, 1.8, 1.8)
+
     def _create_odin_rig(self):
         define_prim("/World/odin_rig", "Xform")
         # Desired camera pose: over the right/back shoulder looking into the workspace.
@@ -717,7 +792,7 @@ class ArmSim:
             self._visual_box("/World/odin_rig/odin1_stand_base",
                              (float(stand_xy[0]), float(stand_xy[1]), 0.004),
                              (0.11, 0.11, 0.008), aluminum)
-            self._update_odin_stand_height(-1.021 if getattr(self, "task", "") == "real_table" else 0.0)
+            self._update_odin_stand_height(-1.021 if getattr(self, "task", "") in REAL_TABLE_TASKS else 0.0)
             extent = mx - mn
             self.odin_model_info = {"bbox_min": mn.tolist(), "bbox_max": mx.tolist(), "extent": extent.tolist(),
                                     "translation": translation.tolist(), "rotation": R.round(8).tolist()}
@@ -1159,7 +1234,7 @@ class ArmSim:
         for name, path in {**self.object_paths, **self.static_paths}.items():
             T = world_transform(self.stage, path)
             out[name] = {"pos": T[:3, 3].round(6).tolist(), "T_world": T.round(6).tolist()}
-        if self.task == "real_table":
+        if self.task in REAL_TABLE_TASKS:
             out["real_red_box"] = {"pos": [0.792, -0.011, 0.045]}
         return out
 
@@ -1179,12 +1254,29 @@ class ArmSim:
                                     and -0.01 <= p[2] <= 0.12 and cube in ("blue_cube", "green_cube"))
             else:
                 result[cube] = bool(abs(p[0]-c[0]) < 0.075 and abs(p[1]-c[1]) < 0.075 and -0.01 < p[2]-c[2] < 0.05)
+        if self.task == "real_table_apple":
+            ap = np.array(objs.get("apple", {}).get("pos", [0, 0, -99]))
+            result["apple"] = bool(0.68 <= ap[0] <= 0.90 and -0.16 <= ap[1] <= 0.14 and -0.01 <= ap[2] <= 0.14)
+        if self.task == "real_table_hanoi":
+            for dn in ("hanoi_large", "hanoi_medium", "hanoi_small"):
+                dp = np.array(objs.get(dn, {}).get("pos", [0, 0, -99]))
+                result[dn] = bool(0.39 <= dp[0] <= 0.53 and 0.08 <= dp[1] <= 0.20)
         if self.task == "pick_place":
             success = result["red_cube"]
         elif self.task == "color_sort":
             success = result["red_cube"] and result["blue_cube"]
         elif self.task == "real_table":
             success = (result["blue_cube"] or result["green_cube"]) and not bool(self.gripper_state().get("holding"))
+        elif self.task == "real_table_apple":
+            success = result.get("apple", False) and not bool(self.gripper_state().get("holding"))
+        elif self.task == "real_table_hanoi":
+            pl = np.array(objs.get("hanoi_large", {}).get("pos", [0, 0, -99]))
+            pm = np.array(objs.get("hanoi_medium", {}).get("pos", [0, 0, -99]))
+            psm = np.array(objs.get("hanoi_small", {}).get("pos", [0, 0, -99]))
+            ordered = pl[2] < pm[2] < psm[2]
+            success = (result.get("hanoi_large", False) and result.get("hanoi_medium", False)
+                       and result.get("hanoi_small", False) and ordered
+                       and not bool(self.gripper_state().get("holding")))
         else:
             success = result["red_cube"] or result["blue_cube"]
         return success, result
@@ -1250,7 +1342,7 @@ class ArmSim:
             return
         T = self.tcp()
         best = None
-        for name in ("red_cube", "blue_cube", "green_cube"):
+        for name in ("red_cube", "blue_cube", "green_cube", "apple", "hanoi_large", "hanoi_medium", "hanoi_small"):
             path = self.object_paths.get(name)
             if not path:
                 continue
@@ -1571,15 +1663,17 @@ class ArmSim:
     def _parked(self):
         return {"red_cube": (0.2, 0.55, -1.5), "blue_cube": (0.3, 0.55, -1.5), "green_cube": (0.4, 0.55, -1.5),
                 "tray": (0.0, 0.0, -2.0), "red_bin": (0.1, 0.0, -2.0), "blue_bin": (0.2, 0.0, -2.0),
-                "cabinet": (0.3, 0.0, -2.0), "drawer": (0.18, 0.0, -1.945)}
+                "cabinet": (0.3, 0.0, -2.0), "drawer": (0.18, 0.0, -1.945),
+                "apple": (0.5, 0.55, -1.5), "hanoi_base": (0.4, 0.0, -2.0),
+                "hanoi_large": (0.45, 0.55, -1.5), "hanoi_medium": (0.52, 0.55, -1.5), "hanoi_small": (0.59, 0.55, -1.5)}
 
     def reset_task(self, task):
-        if task not in ("pick_place", "color_sort", "drawer_sort", "real_table"):
-            raise ValueError("task must be pick_place, color_sort, drawer_sort or real_table")
+        if task not in VALID_TASKS:
+            raise ValueError("task must be one of " + ", ".join(VALID_TASKS))
         self._release_grasp_assist()
         self.task = task
-        self._set_real_table_scene(task == "real_table")
-        self._update_odin_stand_height(-1.021 if task == "real_table" else 0.0)
+        self._set_real_table_scene(task in REAL_TABLE_TASKS)
+        self._update_odin_stand_height(-1.021 if task in REAL_TABLE_TASKS else 0.0)
         poses = self._parked()
         if task == "pick_place":
             poses.update({"red_cube": (0.48, 0.12, 0.023), "blue_cube": (0.52, -0.14, 0.023),
@@ -1590,12 +1684,20 @@ class ArmSim:
         elif task == "real_table":
             poses.update({"red_cube": (0.20, 0.55, -2.0), "blue_cube": (0.42, 0.06, 0.023),
                           "green_cube": (0.44, -0.07, 0.023)})
+        elif task == "real_table_apple":
+            poses.update({"red_cube": (0.20, 0.55, -2.0), "blue_cube": (0.30, 0.55, -2.0),
+                          "green_cube": (0.40, 0.55, -2.0), "apple": (0.44, 0.02, 0.032)})
+        elif task == "real_table_hanoi":
+            poses.update({"red_cube": (0.20, 0.55, -2.0), "blue_cube": (0.30, 0.55, -2.0),
+                          "green_cube": (0.40, 0.55, -2.0), "hanoi_base": (0.46, 0.0, 0.0),
+                          "hanoi_large": (0.46, -0.14, 0.022), "hanoi_medium": (0.46, -0.14, 0.045),
+                          "hanoi_small": (0.46, -0.14, 0.068)})
         else:
             poses.update({"red_cube": (0.38, 0.22, 0.023), "blue_cube": (0.38, -0.22, 0.023),
                           "cabinet": (0.64, 0.0, 0.0), "drawer": (0.52, 0.0, 0.055)})
         # Inactive dynamic cubes parked below the table are kinematic so they remain parked
         # instead of falling forever; visible task cubes remain dynamic.
-        for cube in ("red_cube", "blue_cube", "green_cube"):
+        for cube in ("red_cube", "blue_cube", "green_cube", "apple", "hanoi_large", "hanoi_medium", "hanoi_small"):
             path = self.object_paths.get(cube)
             if path and cube in poses:
                 self._set_kinematic(path, poses[cube][2] < -0.5)
@@ -1748,7 +1850,7 @@ class ArmSim:
         if lidar_kind != "rtx_lidar":
             points = self._depth_to_points_world(mesh_depth, self.K_odin, Tcw, stride=6)
             lidar_kind = "depth_fallback"
-        if self.task == "real_table":
+        if self.task in REAL_TABLE_TASKS:
             mesh_depth = self._fill_invalid_depth_from_lidar(mesh_depth, points, self.K_odin, Tcw)
         depth = mesh_depth if depth_mode == "mesh_depth" else self._project_lidar_depth(points, self.K_odin, Tcw, mesh_depth.shape)
         obs = {"camera": "over_shoulder", "rgb": rgb, "depth": depth.astype(np.float32), "mesh_depth": mesh_depth,
@@ -1766,7 +1868,7 @@ class ArmSim:
                 wrgb = self._as_uint8_rgb(wrgb)
                 wrist_mesh = np.asarray(wdep, dtype=np.float32)
                 wrist_T = self._pose_matrix(poses, "odin_wrist", self._wrist_fk_pose())
-                if self.task == "real_table":
+                if self.task in REAL_TABLE_TASKS:
                     wrist_mesh = self._fill_invalid_depth_from_lidar(wrist_mesh, points, self.K_wrist, wrist_T)
                 if depth_mode == "lidar_depth":
                     wrist_depth = self._simulate_odin_lidar_from_depth(wrist_mesh, self.K_wrist)
