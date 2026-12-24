@@ -106,7 +106,7 @@ class SimBackend:
         return data
 
     def _get(self, path: str) -> dict:
-        return self._request("GET", path, timeout=30.0)
+        return self._request("GET", path, timeout=120.0)
 
     @staticmethod
     def _proprio(state: dict) -> dict:

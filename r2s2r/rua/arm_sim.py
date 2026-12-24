@@ -707,7 +707,7 @@ class ArmSim:
         for dname, (radius, color, parked) in disc_specs.items():
             root = define_prim("/World/objects/" + dname, "Xform")
             set_prim_pose("/World/objects/" + dname, parked)
-            UsdPhysics.RigidBodyAPI.Apply(root)
+            rb = UsdPhysics.RigidBodyAPI.Apply(root)
             dmass = UsdPhysics.MassAPI.Apply(root)
             dmass.CreateMassAttr(0.06)
             self.object_paths[dname] = "/World/objects/" + dname
@@ -1383,7 +1383,7 @@ class ArmSim:
         p = T[:3, 3].copy()
         p[0] = min(max(p[0], WORKSPACE["x"][0]), WORKSPACE["x"][1])
         p[1] = min(max(p[1], WORKSPACE["y"][0]), WORKSPACE["y"][1])
-        z_min = 0.046 if float(T[2, 0]) < -0.9 else max(WORKSPACE["z"][0], 0.008)
+        z_min = 0.015 if float(T[2, 0]) < -0.9 else max(WORKSPACE["z"][0], 0.008)
         p[2] = min(max(p[2], z_min), WORKSPACE["z"][1])
         if p[2] < 0.36:
             r = math.hypot(p[0], p[1])
@@ -1690,17 +1690,19 @@ class ArmSim:
         elif task == "real_table_hanoi":
             poses.update({"red_cube": (0.20, 0.55, -2.0), "blue_cube": (0.30, 0.55, -2.0),
                           "green_cube": (0.40, 0.55, -2.0), "hanoi_base": (0.46, 0.0, 0.0),
-                          "hanoi_large": (0.46, -0.14, 0.022), "hanoi_medium": (0.46, -0.14, 0.045),
-                          "hanoi_small": (0.46, -0.14, 0.068)})
+                          "hanoi_large": (0.46, -0.14, 0.021), "hanoi_medium": (0.46, 0.0, 0.021),
+                          "hanoi_small": (0.36, -0.07, 0.011)})
         else:
             poses.update({"red_cube": (0.38, 0.22, 0.023), "blue_cube": (0.38, -0.22, 0.023),
                           "cabinet": (0.64, 0.0, 0.0), "drawer": (0.52, 0.0, 0.055)})
         # Inactive dynamic cubes parked below the table are kinematic so they remain parked
         # instead of falling forever; visible task cubes remain dynamic.
+        # Teleports only stick while a rigid body is kinematic: park everything
+        # kinematic first, teleport, then re-enable dynamics for visible objects.
         for cube in ("red_cube", "blue_cube", "green_cube", "apple", "hanoi_large", "hanoi_medium", "hanoi_small"):
             path = self.object_paths.get(cube)
             if path and cube in poses:
-                self._set_kinematic(path, poses[cube][2] < -0.5)
+                self._set_kinematic(path, True)
         # Parent container transforms. Child wall pieces remain local offsets.
         for name, pos in poses.items():
             path = self.object_paths.get(name) or self.static_paths.get(name)
@@ -1715,6 +1717,12 @@ class ArmSim:
                 xf.AddTranslateOp().Set(Gf.Vec3d(*[float(v) for v in pos]))
                 if name in ("red_cube", "blue_cube", "green_cube"):
                     xf.AddScaleOp().Set(Gf.Vec3d(0.045, 0.045, 0.045))
+        for _ in range(2):
+            self.world.step(render=True)
+        for cube in ("red_cube", "blue_cube", "green_cube", "apple", "hanoi_large", "hanoi_medium", "hanoi_small"):
+            path = self.object_paths.get(cube)
+            if path and cube in poses and poses[cube][2] >= -0.5:
+                self._set_kinematic(path, False)
         for _ in range(5):
             self.world.step(render=True)
             self._refresh_frame_cache()

@@ -81,6 +81,17 @@
   .turn pre { margin:6px 0 0; max-height:150px; }
   .mode-active { background:#1f6feb !important; border-color:#1f6feb !important; color:#fff !important; }
   .rec-status { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #24303f; border-radius: 6px; background: #10161f; margin: 6px 0; font-size: 12px; }
+
+  .rua-status-pill{height:30px;display:inline-flex;align-items:center}
+  .rua-act{height:32px;padding:0 14px;font-weight:600;white-space:nowrap}
+  .rua-micro-label{font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#8aa0bc;margin-bottom:5px}
+  .rua-seg{background:#0b1220;border:1px solid #263449;border-radius:8px;padding:3px;display:flex;gap:4px}
+  .rua-seg-btn{flex:1;height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .rua-scene-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .rua-scene-btn{height:34px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  @media (max-width:1080px){.rua-scene-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .rua-preset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+  .rua-preset-btn{height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 </style>
 </head>
 <body>
@@ -251,33 +262,49 @@
     <div class="grid">
       <div class="card" style="grid-column:1/-1">
         <h2 data-i18n="ruaSvcTitle">服务状态 & 模式开关</h2>
-        <div class="row">
-          <span class="badge idle" id="svcArm">Arm Sim :18400</span>
-          <span class="badge idle" id="svcSam3">SAM3 :18300</span>
-          <span class="badge idle" id="svcVlm">VLM :18080</span>
-          <span class="badge idle" id="svcGpu">GPU</span>
-          <button class="small primary" id="ruaStartBtn" onclick="ruaStack('start')" data-i18n="ruaStart">一键启动 RUA</button>
-          <button type="button" class="small primary" id="btnFirstRunRua" style="background:#11845b;border-color:#11845b" onclick="firstRunRuaDemo()" data-i18n="btnFirstRunRua">60 秒一键试跑：实景桌面抓取</button>
-          <button class="small danger" id="ruaStopBtn" onclick="ruaStack('stop')" data-i18n="ruaStop">停止 RUA</button>
-          <button class="small" id="ruaGuiBtn" onclick="ruaOpenGui()" data-i18n="ruaGui">打开 Isaac GUI</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(148,163,184,0.14)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge idle rua-status-pill" id="svcArm">Arm Sim :18400</span>
+            <span class="badge idle rua-status-pill" id="svcSam3">SAM3 :18300</span>
+            <span class="badge idle rua-status-pill" id="svcVlm">VLM :18080</span>
+            <span class="badge idle rua-status-pill" id="svcGpu">GPU</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="small primary rua-act" id="ruaStartBtn" onclick="ruaStack('start')" data-i18n="ruaStart">一键启动 RUA</button>
+            <button type="button" class="small primary rua-act" id="btnFirstRunRua" style="background:#11845b;border-color:#11845b" onclick="firstRunRuaDemo()" data-i18n="btnFirstRunRua">60 秒一键试跑</button>
+            <button class="small danger rua-act" id="ruaStopBtn" onclick="ruaStack('stop')" data-i18n="ruaStop">停止 RUA</button>
+            <button class="small rua-act" id="ruaGuiBtn" onclick="ruaOpenGui()" data-i18n="ruaGui">打开 Isaac GUI</button>
+          </div>
         </div>
-        <div class="row">
-          <label data-i18n="cameraMode">相机模式</label>
-          <button class="small" id="camSingleBtn" onclick="ruaSetConfig({camera_mode:'single_odin'})" data-i18n="singleOdin">单 Odin1 (仅外部)</button>
-          <button class="small" id="camDualBtn" onclick="ruaSetConfig({camera_mode:'odin_plus_wrist'})" data-i18n="dualCam">双 Odin1 (外部 + 腕部 Odin1)</button>
-          <label data-i18n="depthMode">深度模式</label>
-          <button class="small" id="depthMeshBtn" onclick="ruaSetConfig({depth_mode:'mesh_depth'})" data-i18n="meshDepth">Odin深度</button>
-          <label data-i18n="poseSourceLabel">Pose 来源</label>
-          <button class="small" id="poseOdinBtn" onclick="ruaSetConfig({pose_source:'odin_pose'})" data-i18n="poseOdin">Odin1 Pose 驱动</button>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px">
+          <div>
+            <div class="rua-micro-label" data-i18n="cameraMode">相机模式</div>
+            <div class="rua-seg">
+              <button class="small rua-seg-btn" id="camSingleBtn" onclick="ruaSetConfig({camera_mode:'single_odin'})" data-i18n="singleOdin">单 Odin1</button>
+              <button class="small rua-seg-btn" id="camDualBtn" onclick="ruaSetConfig({camera_mode:'odin_plus_wrist'})" data-i18n="dualCam">双 Odin1 (+腕部)</button>
+            </div>
+          </div>
+          <div>
+            <div class="rua-micro-label" data-i18n="depthMode">深度模式</div>
+            <div class="rua-seg">
+              <button class="small rua-seg-btn" id="depthMeshBtn" onclick="ruaSetConfig({depth_mode:'mesh_depth'})" data-i18n="meshDepth">Mesh 深度</button>
+            </div>
+          </div>
+          <div>
+            <div class="rua-micro-label" data-i18n="poseSourceLabel">Pose 来源</div>
+            <div class="rua-seg">
+              <button class="small rua-seg-btn" id="poseOdinBtn" onclick="ruaSetConfig({pose_source:'odin_pose'})" data-i18n="poseOdin">Odin1 Pose</button>
+            </div>
+          </div>
         </div>
-        <div class="row">
-          <label data-i18n="ruaEnvLabel">仿真环境</label>
-          <button class="small" id="sceneRealTableBtn" onclick="ruaSwitchScene('real_table')" data-i18n="envRealTable">实景扫描桌面 (real_table)</button>
-          <button class="small" id="sceneAppleBtn" onclick="ruaSwitchScene('real_table_apple')" data-i18n="envApple">实景桌面 · 苹果 (apple)</button>
-          <button class="small" id="sceneHanoiBtn" onclick="ruaSwitchScene('real_table_hanoi')" data-i18n="envHanoi">实景桌面 · 汉诺塔 (hanoi)</button>
-          <button class="small" id="scenePickPlaceBtn" onclick="ruaSwitchScene('pick_place')" data-i18n="envPickPlace">默认桌面 (pick_place)</button>
-          <button class="small" id="sceneColorSortBtn" onclick="ruaSwitchScene('color_sort')" data-i18n="envColorSort">颜色分拣 (color_sort)</button>
-          <button class="small" id="sceneDrawerSortBtn" onclick="ruaSwitchScene('drawer_sort')" data-i18n="envDrawerSort">抽屉任务 (drawer_sort)</button>
+        <div class="rua-micro-label" data-i18n="ruaEnvLabel">仿真环境</div>
+        <div class="rua-scene-grid">
+          <button class="small rua-scene-btn" id="sceneRealTableBtn" onclick="ruaSwitchScene('real_table')" data-i18n="envRealTable">实景桌面</button>
+          <button class="small rua-scene-btn" id="sceneAppleBtn" onclick="ruaSwitchScene('real_table_apple')" data-i18n="envApple">实景 · 苹果</button>
+          <button class="small rua-scene-btn" id="sceneHanoiBtn" onclick="ruaSwitchScene('real_table_hanoi')" data-i18n="envHanoi">实景 · 汉诺塔</button>
+          <button class="small rua-scene-btn" id="scenePickPlaceBtn" onclick="ruaSwitchScene('pick_place')" data-i18n="envPickPlace">默认桌面</button>
+          <button class="small rua-scene-btn" id="sceneColorSortBtn" onclick="ruaSwitchScene('color_sort')" data-i18n="envColorSort">颜色分拣</button>
+          <button class="small rua-scene-btn" id="sceneDrawerSortBtn" onclick="ruaSwitchScene('drawer_sort')" data-i18n="envDrawerSort">抽屉任务</button>
         </div>
       </div>
     </div>
@@ -345,11 +372,11 @@
         <div class="row">
           <input id="instrInput" style="flex:1;min-width:260px" value="Put the red cube into the black tray">
         </div>
-        <div class="row">
-          <button class="small" id="preset1" onclick="ruaPreset(0)">red cube → black tray</button>
-          <button class="small" id="preset2" onclick="ruaPreset(1)">sort red/blue cubes</button>
-          <button class="small" id="preset3" onclick="ruaPreset(2)">drawer task</button>
-          <button class="small primary" id="presetRealTable" onclick="ruaPreset(3)" data-i18n="presetRealTable">实景桌面: 蓝块→红盒</button>
+        <div class="rua-preset-grid">
+          <button class="small rua-preset-btn" id="preset1" onclick="ruaPreset(0)">red cube → black tray</button>
+          <button class="small rua-preset-btn" id="preset2" onclick="ruaPreset(1)">sort red/blue cubes</button>
+          <button class="small rua-preset-btn" id="preset3" onclick="ruaPreset(2)">drawer task</button>
+          <button class="small primary rua-preset-btn" id="presetRealTable" onclick="ruaPreset(3)" data-i18n="presetRealTable">实景桌面: 蓝块→红盒</button>
         </div>
         <div class="muted" style="font-size:11px;line-height:1.45;margin:-2px 0 6px" data-i18n="presetResetHint">提示：仅点击上方 4 个场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。</div>
         <div class="row">
@@ -444,7 +471,7 @@ const I18N = {
     fillLastWp: '填入最后选点', clearBtn: '清空',
     spawnNote: '备注：可通过下方地图选点选择一个想要的起点（拖动定朝向），再点「填入最后选点」或手动填入此处来控制启动；留空则使用场景默认起点。',
     btnLaunch: '一键启动', btnStop: '停止', btnRestart: '重启', btnTeleport: '传送回起点',
-    btnFirstRunOns2: '60 秒一键试跑：RM 赛场巡检', btnFirstRunRua: '60 秒一键试跑：实景桌面抓取', frCancel: '取消',
+    btnFirstRunOns2: '60 秒一键试跑：RM 赛场巡检', btnFirstRunRua: '60 秒一键试跑', frCancel: '取消',
     btnStop2: '停止', btnStop3: '停止', browse: '浏览', browse2: '浏览', browse3: '浏览',
     launchNote: '启动 = 停旧栈 → 起仿真 → 等传感器 → 起桥接 →（ONS2 模式再启导航栈）。启动需 1–5 分钟（NuRec 加载）。',
     recording: '录制', bagName: 'bag 名称', videoName: '视频名称', saveDir: '保存目录', saveDir2: '保存目录',
@@ -521,11 +548,11 @@ const I18N = {
     pickFile: '选择文件', pickFolder: '选择文件夹', pickDataRoot: '选择数据根目录',
     batchEmptyHint: '',
     tabNav: '导航仿真 (ONS2)', tabRua: '机械臂 RUA (Odin1)', ruaSvcTitle: '服务状态 & 模式开关',
-    ruaStart: '一键启动 RUA', ruaStop: '停止 RUA', cameraMode: '相机模式', singleOdin: '单 Odin1 (仅外部)',
-    dualCam: '双 Odin1 (外部 + 腕部 Odin1)', depthMode: '深度模式', meshDepth: 'Odin深度', lidarDepth: '', poseSourceLabel: 'Pose 来源', poseOdin: 'Odin1 Pose 驱动', poseFk: '',
+    ruaStart: '一键启动 RUA', ruaStop: '停止 RUA', cameraMode: '相机模式', singleOdin: '单 Odin1',
+    dualCam: '双 Odin1 (+腕部)', depthMode: '深度模式', meshDepth: 'Mesh 深度', lidarDepth: '', poseSourceLabel: 'Pose 来源', poseOdin: 'Odin1 Pose', poseFk: '',
     liveTurnsTitle: '实时步骤',
     presetRealTable: '实景桌面: 蓝块→红盒', recIdle: '未录制', recRecording: '录制中 · frames {n}', waitingTask: '等待任务运行...', idleWaiting: 'IDLE · 等待任务运行...', doneTurns: '完成: {res} · {n} 轮 · {s}s',
-    ruaEnvLabel: '仿真环境', envRealTable: '实景扫描桌面 (real_table)', envApple: '实景桌面 · 苹果 (apple)', envHanoi: '实景桌面 · 汉诺塔 (hanoi)', envPickPlace: '默认桌面 (pick_place)', envColorSort: '颜色分拣 (color_sort)', envDrawerSort: '抽屉任务 (drawer_sort)',
+    ruaEnvLabel: '场景 / 环境', envRealTable: '实景桌面', envApple: '实景 · 苹果', envHanoi: '实景 · 汉诺塔', envPickPlace: '默认桌面', envColorSort: '颜色分拣', envDrawerSort: '抽屉任务',
     sceneLabel: '场景', resetScene: '重置场景', odinRgbTitle: 'Odin1 主视角 RGB', odinDepthTitle: 'Odin1 深度彩色图',
     wristTitle: '腕部 Odin1 RGB', wristClosed: '已关闭 · 单 Odin 对比模式', armManualTitle: '机械臂状态 & 手动操作 + 单 Odin 数据录制',
     gripOpen: '打开夹爪', gripClose: '闭合夹爪', measureBtn: '测距精度检验 (SAM3 vs GT)',
@@ -551,7 +578,7 @@ const I18N = {
     fillLastWp: 'Use Last Waypoint', clearBtn: 'Clear',
     spawnNote: 'Note: pick a spawn point on the map below (drag to set heading), then click "Use Last Waypoint" or fill in manually; leave empty to use the scene default.',
     btnLaunch: 'Launch', btnStop: 'Stop', btnRestart: 'Restart', btnTeleport: 'Teleport to Spawn',
-    btnFirstRunOns2: '60s First-Run Demo: RM Arena Patrol', btnFirstRunRua: '60s First-Run Demo: Tabletop Grasp', frCancel: 'Cancel',
+    btnFirstRunOns2: '60s First-Run Demo: RM Arena Patrol', btnFirstRunRua: '60s First-Run Demo', frCancel: 'Cancel',
     btnStop2: 'Stop', btnStop3: 'Stop', browse: 'Browse', browse2: 'Browse', browse3: 'Browse',
     launchNote: 'Launch = stop old stack → start sim → wait sensors → start bridge → (ONS2 mode: nav stack). Takes 1–5 min (NuRec loading).',
     recording: 'Recording', bagName: 'bag name', videoName: 'video name', saveDir: 'Save dir', saveDir2: 'Save dir',
@@ -627,11 +654,11 @@ const I18N = {
     pickFile: 'Pick file', pickFolder: 'Pick folder', pickDataRoot: 'Pick data root directory',
     batchEmptyHint: '',
     tabNav: 'Navigation Sim (ONS2)', tabRua: 'RUA Arm (Odin1)', ruaSvcTitle: 'Services & Mode Switches',
-    ruaStart: 'Start RUA Stack', ruaStop: 'Stop RUA', cameraMode: 'Camera mode', singleOdin: 'Single Odin1 (external only)',
-    dualCam: 'Dual Odin1 (external + wrist Odin1)', depthMode: 'Depth mode', meshDepth: 'Odin Depth', lidarDepth: '', poseSourceLabel: 'Pose source', poseOdin: 'Odin1 Pose driven', poseFk: '',
+    ruaStart: 'Start RUA Stack', ruaStop: 'Stop RUA', cameraMode: 'Camera mode', singleOdin: 'Single Odin1',
+    dualCam: 'Dual Odin1 (+Wrist)', depthMode: 'Depth mode', meshDepth: 'Mesh Depth', lidarDepth: '', poseSourceLabel: 'Pose source', poseOdin: 'Odin1 Pose', poseFk: '',
     liveTurnsTitle: 'Live Turns',
     presetRealTable: 'Real Table: Blue → Red Box', recIdle: 'Idle', recRecording: 'Recording · frames {n}', waitingTask: 'Waiting for task...', idleWaiting: 'IDLE · Waiting for task...', doneTurns: 'Done: {res} · {n} turns · {s}s',
-    ruaEnvLabel: 'Scene', envRealTable: 'Scanned Table (real_table)', envApple: 'Scanned Table · Apple', envHanoi: 'Scanned Table · Hanoi', envPickPlace: 'Default Table (pick_place)', envColorSort: 'Color Sort (color_sort)', envDrawerSort: 'Drawer Sort (drawer_sort)',
+    ruaEnvLabel: 'Scene / Environment', envRealTable: 'Scanned Table', envApple: 'Scanned · Apple', envHanoi: 'Scanned · Hanoi', envPickPlace: 'Default Table', envColorSort: 'Color Sort', envDrawerSort: 'Drawer Sort',
     sceneLabel: 'Scene', resetScene: 'Reset Scene', odinRgbTitle: 'Odin1 Primary RGB', odinDepthTitle: 'Odin1 Depth',
     wristTitle: 'Wrist Odin1 RGB', wristClosed: 'Disabled · single-Odin comparison mode', armManualTitle: 'Arm Status & Manual Control + Single-Odin Recording',
     gripOpen: 'Open Gripper', gripClose: 'Close Gripper', measureBtn: 'Measure Accuracy (SAM3 vs GT)',

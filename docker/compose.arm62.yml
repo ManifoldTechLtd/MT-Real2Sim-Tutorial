@@ -5,6 +5,7 @@ services:
   isaac-rua-arm62:
     image: r2s2r-isaac:6.2.0
     container_name: isaac_rua_arm62
+    restart: unless-stopped
     user: root
     network_mode: host
     ipc: host
@@ -45,7 +46,7 @@ services:
               count: 1
               capabilities: [gpu]
     entrypoint: ["/bin/bash"]
-    command: ["-c", "/isaac-sim/python.sh /workspace/r2s2r/rua/arm_sim.py --config /workspace/r2s2r/configs/franka_rua_62.yaml $${RUN_ARGS---headless} 2>&1 | tee /tmp/arm_sim.log"]
+    command: ["-c", "set -o pipefail; /isaac-sim/python.sh /workspace/r2s2r/rua/arm_sim.py --config /workspace/r2s2r/configs/franka_rua_62.yaml $${RUN_ARGS---headless} 2>&1 | tee /tmp/arm_sim.log"]
 
 volumes:
   isaac62-arm-cache:

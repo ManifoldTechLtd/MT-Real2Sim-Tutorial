@@ -186,11 +186,16 @@ class Sam3HFEngine:
             kwargs["input_boxes_labels"] = [[1]]
         inputs = self.processor(**kwargs)
         inputs = {k: (v.to(self.device, dtype=torch.bfloat16) if torch.is_tensor(v) and v.is_floating_point() else v.to(self.device) if torch.is_tensor(v) else v) for k, v in inputs.items()}
-        with torch.inference_mode():
-            outputs = self.model(**inputs)
-            results = self.processor.post_process_instance_segmentation(
-                outputs, threshold=max(0.0, min(prompt.min_score, 1.0)), mask_threshold=0.5,
-                target_sizes=[(h, w)])[0]
+        try:
+            with torch.inference_mode():
+                outputs = self.model(**inputs)
+                results = self.processor.post_process_instance_segmentation(
+                    outputs, threshold=max(0.0, min(prompt.min_score, 1.0)), mask_threshold=0.5,
+                    target_sizes=[(h, w)])[0]
+            del inputs, outputs
+        finally:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
         scores = results["scores"].detach().float().cpu().numpy()
         masks = results["masks"].detach().cpu().numpy().astype(bool)
         order = np.argsort(-scores, kind="stable")[:prompt.max_masks]

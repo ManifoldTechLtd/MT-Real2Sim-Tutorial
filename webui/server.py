@@ -1483,7 +1483,8 @@ def rua_stack(payload):
                 log = open("/tmp/rua_sam3_hf_server.log", "ab")
                 proc = subprocess.Popen([MHM_PYTHON, str(REPO / "r2s2r" / "rua" / "sam3_hf_server.py"), "--port", "18300"],
                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                        cwd=str(REPO), start_new_session=True)
+                                        cwd=str(REPO), start_new_session=True,
+                                        env={**os.environ, "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"})
                 result["sam3"] = {"starting": True, "pid": proc.pid}
         if service in ("all", "vlm"):
             if rua_probe(RUA_VLM + "/health").get("ok") or rua_find_pids("vlm_server.py"):
@@ -1492,7 +1493,8 @@ def rua_stack(payload):
                 log = open("/tmp/rua_vlm_server.log", "ab")
                 proc = subprocess.Popen([MHM_PYTHON, str(REPO / "r2s2r" / "rua" / "vlm_server.py"), "--port", "18080"],
                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                        cwd=str(REPO), start_new_session=True)
+                                        cwd=str(REPO), start_new_session=True,
+                                        env={**os.environ, "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"})
                 result["vlm"] = {"starting": True, "pid": proc.pid}
         if service in ("all", "arm_sim"):
             subprocess.run(["docker", "stop", SIM_CONTAINER], capture_output=True, timeout=5)

@@ -170,8 +170,11 @@ class VLMService:
             try:
                 with torch.inference_mode():
                     output = self.model.generate(**inputs, **gen_kwargs)
+                del inputs
             finally:
                 self.busy = False
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
         generated = output[0, prompt_len:]
         completion = int(generated.numel())
         raw = self.processor.batch_decode(generated.unsqueeze(0), skip_special_tokens=True,
