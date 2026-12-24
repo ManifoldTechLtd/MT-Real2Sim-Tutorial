@@ -72,12 +72,30 @@ details.fold>.fold-inner{padding:2px 16px 16px}
 details.fold>.tablewrap{margin:0 16px 16px}
 .wiki-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:14px 0 16px;padding:14px 16px;border-radius:14px;border:1px solid #fed7aa;background:linear-gradient(90deg,#fff7ed,#fffbeb)}.wiki-banner b{display:block;font-size:14.5px;color:#9a3412}.wiki-banner span{font-size:13px;color:#7c2d12}.wiki-banner a{background:#ea580c;color:white;border-color:#ea580c;white-space:nowrap}.doc-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.doc-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:13px;padding:11px 14px;background:#fbfdff}.doc-item:hover{border-color:#9db8e7;background:#f5f9ff}.doc-item b{display:block;font-size:13.5px}.doc-item span{font-size:13px;color:var(--muted)}.doc-links{display:flex;gap:8px;flex-shrink:0}.doc-links a{font-size:12px;font-weight:850;color:var(--blue);text-decoration:none}.doc-links a:hover{text-decoration:underline}
 .footer{border-top:1px solid var(--line);padding:28px 0;background:#f8fafc;color:var(--muted);font-size:13px}.footer-inner{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.toc-rail{display:none}
+@media (min-width:1380px){
+.toc-rail{display:block;position:fixed;left:20px;top:50%;transform:translateY(-50%);width:148px;z-index:25;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px 10px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+.toc-title{font-size:10px;font-weight:850;letter-spacing:.12em;color:var(--soft);padding:0 8px 7px;text-transform:uppercase}
+.toc-rail a{display:block;text-decoration:none;font-size:12px;font-weight:650;color:var(--muted);padding:5.5px 8px;border-radius:8px;border-left:2.5px solid transparent;line-height:1.3}
+.toc-rail a:hover{color:var(--ink);background:#f4f7fb}
+.toc-rail a.active{border-left:2.5px solid var(--blue);color:var(--blue);background:#eff5ff;font-weight:800;border-radius:0 8px 8px 0}
+}
 @media (max-width:900px){.navlinks a{display:none}.hero-grid,.track-grid,.quick-grid{grid-template-columns:1fr}.metric-grid{grid-template-columns:repeat(2,1fr)}.demo-placeholder-grid{grid-template-columns:1fr}.hero{padding-top:58px}.section-head{display:block}}
 @media (max-width:760px){.doc-list{grid-template-columns:1fr}}
 @media (max-width:560px){.container{width:calc(100% - 28px)}.metric-grid{grid-template-columns:1fr}.hero h1{font-size:40px}.brand span{display:none}}
 </style>
 </head>
 <body>
+<nav class="toc-rail" aria-label="Table of contents">
+  <div class="toc-title" data-i18n="tocTitle">On this page</div>
+  <a href="#overview" data-i18n="navOverview" data-toc="overview">Overview</a>
+  <a href="#gallery" data-i18n="navGallery" data-toc="gallery">What We Do</a>
+  <a href="#video" data-i18n="navVideo" data-toc="video">Video Demo</a>
+  <a href="#architecture" data-i18n="navArchitecture" data-toc="architecture">Architecture</a>
+  <a href="#benchmarks" data-i18n="navBenchmarks" data-toc="benchmarks">Benchmarks</a>
+  <a href="#quickstart" data-i18n="navQuickstart" data-toc="quickstart">Quick Start</a>
+  <a href="#docs" data-i18n="navDocs" data-toc="docs">Docs</a>
+</nav>
 <nav class="nav">
   <div class="container nav-inner">
     <a class="brand" href="#overview"><img src="assets/manifold_logo.png" alt="ManifoldTech logo">MT-Real2Sim <span>v0.2.1</span></a>
@@ -335,7 +353,7 @@ python3 -m r2s2r.rua.runner --task real_table --instruction "Put the red cube in
 
 const I18N = {
 en:{
-navOverview:'Overview',navVideo:'Video Demo',navArchitecture:'Architecture',navBenchmarks:'Benchmarks',navQuickstart:'Quick Start',navDocs:'Docs',ctaGithub:'GitHub Repository',navWiki:'Wiki',ctaWiki:'Nav Wiki',wikiBannerTitle:'Nav Wiki · Embodied Navigation Knowledge Base',wikiBannerBody:'Read the MT-Real2Sim entry and browse more navigation notes on our Wiki.',wikiBannerCta:'Open Nav Wiki ↗',
+tocTitle:'On this page',navOverview:'Overview',navVideo:'Video Demo',navArchitecture:'Architecture',navBenchmarks:'Benchmarks',navQuickstart:'Quick Start',navDocs:'Docs',ctaGithub:'GitHub Repository',navWiki:'Wiki',ctaWiki:'Nav Wiki',wikiBannerTitle:'Nav Wiki · Embodied Navigation Knowledge Base',wikiBannerBody:'Read the MT-Real2Sim entry and browse more navigation notes on our Wiki.',wikiBannerCta:'Open Nav Wiki ↗',
 navGallery:'What We Do',galEyebrow:'Capabilities & Live Results',galTitle:'What can we do?',galIntro:'Import 1:1 scanned venues to test autonomous navigation and natural-language arm manipulation in one browser console.',galAll:'All (6)',galOns2:'ONS2 Navigation',galRua:'Fast-RUA Manipulation',gal3dgs:'3DGS Real Scenes',galPlaceholder:'Screenshot slot · Coming soon',aud1Title:'For End Users · 1-Click Browser Installer (Recommended)',aud1Sub:'Paste one command — the browser wizard handles everything.',audStep1:'Run 1 command',audStep2:'Follow Setup Wizard (:8768)',audStep3:'Launch Web Console (:8766) or Desktop Icon',aud2Title:'For Developers · Source Install from GitHub',aud2Sub:'Clone the repo for full source access and CLI tools.',aud2Repo:'GitHub Repository',aud2Contrib:'Contributing Guide',qtabWizard:'Browser Setup Wizard',qwizBody:'One command opens the browser wizard on port 8768. Handles preflight checks, mirrors, progress, and desktop shortcuts.',
 heroBadge:'v0.2.1 · Real2Sim Embodied AI',heroTitle:'Photorealistic simulation for <span>navigation and manipulation</span>.',heroHook:'No costly robots or compute rigs.<br>Dual visual & physical fidelity with 1-click setup — test fast and transfer to real robots.',ctaVideo:'Watch demo',ctaStart:'Run locally',ctaReadme:'Read README',followNotice:'More open-source embodied AI and navigation projects are on the way. Stay tuned!',followNoticeFooter:'More open-source embodied AI and navigation projects are coming — follow us!',
 videoEyebrow:'Video demos',videoTitle:'Full platform demo.',videoIntro:'Watch the full ONS2 navigation + Fast-RUA manipulation demo below.',onsPlaceholderTitle:'ONS2 Navigation & Fast-RUA Full Demo Video',onsPlaceholderBody:'Full end-to-end showcase covering ONS2 autonomous navigation and Fast-RUA tabletop manipulation in Isaac Sim 6.2.',demoVideoBadge:'HD 720p · 1:23',onsPlaceholderCta:'Try Quick Start',ruaPlaceholderTitle:'ONS2 Major Update Demo Video (Reserved)',ruaPlaceholderBody:'Reserved for upcoming ONS2 major updates, to be synced into this simulator upon release.',ruaPlaceholderCta:'View Architecture',
@@ -345,7 +363,7 @@ benchEyebrow:'Benchmarks',benchTitle:'Measured on autonomous episodes.',benchInt
 benchTrackATitle:'Track A · ONS2 Mobile Navigation',benchTrackASub:'Measured on ONS2 (receding=10) across office, pedestrian, and outdoor tests. Includes compute latency.',ametric1:'multi-scene avoidance · 0% collision',ametric2:'dynamic pedestrian crossing · 19/20 runs',ametric3:'local MPC solve (x86) · 33.0 ms Orin NX 8G (-94%)',ametric4:'mean lateral path tracking error',thAvoid:'Avoidance Success',thPathErr:'Path Tracking Error',thLatency:'Compute Latency',arow2name:'Open Office + Pedestrians',arow2note:'Continuous dynamic obstacle avoidance',arow3name:'Outdoor Multi-Obstacle Patrol',arow3note:'Long-range multi-waypoint tracking',arow5name:'Dynamic Pedestrian Crossing (20 runs)',arow5clear:'0.256 m median clearance',arow5note:'1 failure: pedestrian darted from side blind spot (< 0.1 m)',benchTrackBTitle:'Track B · Fast-RUA Tabletop Manipulation',benchTrackBSub:'Isaac Sim 6.2 snapshot (2026-12-19): 61 total runs, 57 completed autonomously.',quickEyebrow:'Quick start',quickTitle:'Install and run, all in one place.',quickIntro:'One browser console for both tracks — pick your install path below.',qtabWeb:'Web Console (Recommended)',qtabSetup:'1-Click Setup & Q9000',qtabRua:'RUA CLI (Optional)',qtabOns2:'ONS2 CLI (Optional)',qwebBody:'Open http://127.0.0.1:8766. Switch between ONS2 Navigation and Fast-RUA Arm (#rua) in the top bar.',qsetupBody:'One command to build the Isaac Sim 6.2 image, init assets, and convert Q9000 scans.',qruaBody:'Same services as the Web Console Start RUA button. Handy for SSH or restarting a single service.',qons2Body:'Same Docker Compose command as the Navigation tab. Ideal for headless or scripted runs.',docsEyebrow:'Documentation',docsTitle:'Deep-dive guides',doc1Title:'Documentation Hub',doc2Title:'Web Console Visual Guide',doc3Title:'Q9000 Scanning & 1-Click Scene Conversion',doc4Title:'ONS2 Navigation Simulation Guide',doc5Title:'RUA Architecture & Code Map',doc6Title:'RUA Data Interfaces & Port Contracts',doc7Title:'RUA Deployment, Quick Start & Troubleshooting',doc8Title:'Contributing Guide',footerTag:'Photorealistic Real2Sim for embodied navigation and manipulation.',license:'Apache-2.0 code · CC BY-NC-SA 4.0 data/assets note',copy:'Copy',copied:'Copied'
 },
 zh:{
-navOverview:'概览',navVideo:'视频演示',navArchitecture:'系统架构',navBenchmarks:'基准结果',navQuickstart:'快速开始',navDocs:'文档',ctaGithub:'GitHub 代码仓库',navWiki:'Wiki',ctaWiki:'导航 Wiki',wikiBannerTitle:'导航 Wiki · 具身导航在线百科',wikiBannerBody:'欢迎访问我们的 Wiki，浏览 MT-Real2Sim 词条与更多具身导航技术资料。',wikiBannerCta:'访问导航 Wiki ↗',
+tocTitle:'页面目录',navOverview:'概览',navVideo:'视频演示',navArchitecture:'系统架构',navBenchmarks:'基准结果',navQuickstart:'快速开始',navDocs:'文档',ctaGithub:'GitHub 代码仓库',navWiki:'Wiki',ctaWiki:'导航 Wiki',wikiBannerTitle:'导航 Wiki · 具身导航在线百科',wikiBannerBody:'欢迎访问我们的 Wiki，浏览 MT-Real2Sim 词条与更多具身导航技术资料。',wikiBannerCta:'访问导航 Wiki ↗',
 navGallery:'我们能做什么',galEyebrow:'能力与实景成果',galTitle:'我们能做什么？',galIntro:'1:1 还原真实扫描场地，在同一浏览器控制台一键验证多机器人自主导航与自然语言机械臂操作。',galAll:'全部 (6)',galOns2:'ONS2 导航',galRua:'Fast-RUA 机械臂',gal3dgs:'3DGS 实景重建',galPlaceholder:'作品图位 · 即将放入实拍截图',aud1Title:'普通用户 · 一键图形化安装（推荐）',aud1Sub:'粘贴一行命令，浏览器向导全自动完成安装。',audStep1:'粘贴运行 1 行命令',audStep2:'浏览器向导点选安装（:8768）',audStep3:'一键打开控制台（:8766）或双击桌面图标',aud2Title:'开发者 · GitHub 源码安装与二次开发',aud2Sub:'克隆完整源码，自由二次开发与调试。',aud2Repo:'GitHub 代码仓库',aud2Contrib:'贡献指南',qtabWizard:'浏览器安装向导',qwizBody:'一行命令即可通过端口 8768 的浏览器向导完成全部安装——硬件预检、加速源选择、进度跟踪与桌面快捷方式创建。',
 heroBadge:'v0.2.1 · Real2Sim 具身智能',heroTitle:'面向<span>导航与操作</span>的照片级仿真。',heroHook:'无需重金购买真机与算力平台。<br>视觉与物理双保真，一键部署启动，快速测试并无缝迁真机。',ctaVideo:'观看演示',ctaStart:'本地运行',ctaReadme:'阅读 README',followNotice:'我们后续会不断更新更多有趣好玩的具身智能与导航开源项目，欢迎随时关注！',followNoticeFooter:'更多有趣好玩的具身智能与导航开源项目持续更新，欢迎关注！',
 videoEyebrow:'视频演示',videoTitle:'平台综合演示。',videoIntro:'下方观看 ONS2 移动导航与 Fast-RUA 机械臂综合演示视频。',onsPlaceholderTitle:'ONS2 导航 & Fast-RUA 综合演示视频',onsPlaceholderBody:'完整端到端演示：涵盖 Isaac Sim 6.2 中的 ONS2 自主移动导航与 Fast-RUA 桌面机械臂操作。',demoVideoBadge:'HD 720p · 1:23',onsPlaceholderCta:'快速开始体验',ruaPlaceholderTitle:'ONS2 重大更新演示视频（敬请期待）',ruaPlaceholderBody:'预留视频位——ONS2 重大更新演示，后续将同步更新至本仿真平台中。',ruaPlaceholderCta:'查看系统架构',
@@ -604,6 +622,31 @@ function adaptGitHubLinks(){
     }
   });
 }
+// ===== Left TOC rail scroll-spy =====
+function initTocSpy(){
+  const links=Array.from(document.querySelectorAll('.toc-rail a'));
+  if(!links.length) return;
+  const map={};
+  links.forEach(a=>{map[a.dataset.toc]=a});
+  const ids=['overview','gallery','video','architecture','benchmarks','quickstart','docs'];
+  function updateActive(){
+    let current=ids[0];
+    const probe=window.scrollY+window.innerHeight*0.34;
+    const atBottom=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-40;
+    for(const id of ids){
+      const el=document.getElementById(id);
+      if(el&&el.getBoundingClientRect().top+window.scrollY<=probe) current=id;
+    }
+    if(atBottom) current=ids[ids.length-1];
+    links.forEach(a=>a.classList.toggle('active',a.dataset.toc===current));
+  }
+  let ticking=false;
+  window.addEventListener('scroll',()=>{
+    if(!ticking){ticking=true;requestAnimationFrame(()=>{updateActive();ticking=false})}
+  },{passive:true});
+  updateActive();
+}
+initTocSpy();
 setLang(new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en');
 adaptGitHubLinks();
 </script>
