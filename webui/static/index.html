@@ -211,7 +211,7 @@
   <div class="card" style="margin-top:12px">
     <h2 data-i18n="batchTitle">批量转换（地图包一键全转）</h2>
     <div class="row"><label data-i18n="rootDir">根目录</label><input id="batchRoot" style="flex:1"
-        value="./map-pack" readonly>
+        value="/home/yu/下载/inspectionMap/地图包" readonly>
       <button class="small" onclick="pickBatchRoot()" data-i18n="browse3">浏览</button>
       <button class="small" onclick="scanBatch()" data-i18n="scanBtn">扫描识别</button>
       <button class="primary" onclick="startBatch()" data-i18n="startBatchBtn">开始批量转换</button>
@@ -269,6 +269,13 @@
           <button class="small" id="depthMeshBtn" onclick="ruaSetConfig({depth_mode:'mesh_depth'})" data-i18n="meshDepth">Odin深度</button>
           <label data-i18n="poseSourceLabel">Pose 来源</label>
           <button class="small" id="poseOdinBtn" onclick="ruaSetConfig({pose_source:'odin_pose'})" data-i18n="poseOdin">Odin1 Pose 驱动</button>
+        </div>
+        <div class="row">
+          <label data-i18n="ruaEnvLabel">仿真环境</label>
+          <button class="small" id="sceneRealTableBtn" onclick="ruaSwitchScene('real_table')" data-i18n="envRealTable">实景扫描桌面 (real_table)</button>
+          <button class="small" id="scenePickPlaceBtn" onclick="ruaSwitchScene('pick_place')" data-i18n="envPickPlace">默认桌面 (pick_place)</button>
+          <button class="small" id="sceneColorSortBtn" onclick="ruaSwitchScene('color_sort')" data-i18n="envColorSort">颜色分拣 (color_sort)</button>
+          <button class="small" id="sceneDrawerSortBtn" onclick="ruaSwitchScene('drawer_sort')" data-i18n="envDrawerSort">抽屉任务 (drawer_sort)</button>
         </div>
       </div>
     </div>
@@ -334,12 +341,15 @@
       <div class="card">
         <h2 data-i18n="fastTitle">Fast-RUA 自主任务执行</h2>
         <div class="row">
-          <input id="instrInput" style="flex:1;min-width:260px" value="Put the blue cube into the red box">
+          <input id="instrInput" style="flex:1;min-width:260px" value="Put the red cube into the black tray">
         </div>
         <div class="row">
-          <button class="small primary" id="presetRealTable" onclick="ruaPreset(0)" data-i18n="presetRealTable">实景桌面: 蓝块→红盒</button>
+          <button class="small" id="preset1" onclick="ruaPreset(0)">red cube → black tray</button>
+          <button class="small" id="preset2" onclick="ruaPreset(1)">sort red/blue cubes</button>
+          <button class="small" id="preset3" onclick="ruaPreset(2)">drawer task</button>
+          <button class="small primary" id="presetRealTable" onclick="ruaPreset(3)" data-i18n="presetRealTable">实景桌面: 蓝块→红盒</button>
         </div>
-        <div class="muted" style="font-size:11px;line-height:1.45;margin:-2px 0 6px" data-i18n="presetResetHint">提示：点击上方场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。</div>
+        <div class="muted" style="font-size:11px;line-height:1.45;margin:-2px 0 6px" data-i18n="presetResetHint">提示：仅点击上方 4 个场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。</div>
         <div class="row">
           <label>max_turns</label><input id="maxTurnsInput" value="18" style="width:60px">
           <label>VLM Endpoint</label><input id="vlmUrlInput" value="http://127.0.0.1:18080/v1" style="width:210px">
@@ -513,12 +523,13 @@ const I18N = {
     dualCam: '双 Odin1 (外部 + 腕部 Odin1)', depthMode: '深度模式', meshDepth: 'Odin深度', lidarDepth: '', poseSourceLabel: 'Pose 来源', poseOdin: 'Odin1 Pose 驱动', poseFk: '',
     liveTurnsTitle: '实时步骤',
     presetRealTable: '实景桌面: 蓝块→红盒', recIdle: '未录制', recRecording: '录制中 · frames {n}', waitingTask: '等待任务运行...', idleWaiting: 'IDLE · 等待任务运行...', doneTurns: '完成: {res} · {n} 轮 · {s}s',
+    ruaEnvLabel: '仿真环境', envRealTable: '实景扫描桌面 (real_table)', envPickPlace: '默认桌面 (pick_place)', envColorSort: '颜色分拣 (color_sort)', envDrawerSort: '抽屉任务 (drawer_sort)',
     sceneLabel: '场景', resetScene: '重置场景', odinRgbTitle: 'Odin1 主视角 RGB', odinDepthTitle: 'Odin1 深度彩色图',
     wristTitle: '腕部 Odin1 RGB', wristClosed: '已关闭 · 单 Odin 对比模式', armManualTitle: '机械臂状态 & 手动操作 + 单 Odin 数据录制',
     gripOpen: '打开夹爪', gripClose: '闭合夹爪', measureBtn: '测距精度检验 (SAM3 vs GT)',
     recordTitle: '单 Odin 数据采集（图像+深度+机器人状态）', recordStart: '开始连续录制', recordStop: '停止录制', recordSnap: '单帧抓拍',
     fastTitle: 'Fast-RUA 自主任务执行', runRua: '运行 RUA 任务', epStop: '停止', noTurns: '暂无 Turn 数据',
-    presetResetHint: '提示：点击上方场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。',
+    presetResetHint: '提示：仅点击上方 4 个场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。',
     compareTitle: '单 Odin vs Odin+腕部 定量对比', historyTitle: '历史运行记录', ruaGui: '打开 Isaac GUI',
     hdRecTitle: '高清素材录制 (Isaac Sim + 网页端)', hdIsaacRow: '高清录制 Isaac Sim 3D 窗口 (后台无遮挡 MP4)',
     hdCropFull: '完整 Isaac 窗口', hdCropViewport: '纯净 3D 视口', hdFps24: '24 FPS (HD)', hdFps15: '15 FPS', hdFps30: '30 FPS',
@@ -618,12 +629,13 @@ const I18N = {
     dualCam: 'Dual Odin1 (external + wrist Odin1)', depthMode: 'Depth mode', meshDepth: 'Odin Depth', lidarDepth: '', poseSourceLabel: 'Pose source', poseOdin: 'Odin1 Pose driven', poseFk: '',
     liveTurnsTitle: 'Live Turns',
     presetRealTable: 'Real Table: Blue → Red Box', recIdle: 'Idle', recRecording: 'Recording · frames {n}', waitingTask: 'Waiting for task...', idleWaiting: 'IDLE · Waiting for task...', doneTurns: 'Done: {res} · {n} turns · {s}s',
+    ruaEnvLabel: 'Scene', envRealTable: 'Scanned Table (real_table)', envPickPlace: 'Default Table (pick_place)', envColorSort: 'Color Sort (color_sort)', envDrawerSort: 'Drawer Sort (drawer_sort)',
     sceneLabel: 'Scene', resetScene: 'Reset Scene', odinRgbTitle: 'Odin1 Primary RGB', odinDepthTitle: 'Odin1 Depth',
     wristTitle: 'Wrist Odin1 RGB', wristClosed: 'Disabled · single-Odin comparison mode', armManualTitle: 'Arm Status & Manual Control + Single-Odin Recording',
     gripOpen: 'Open Gripper', gripClose: 'Close Gripper', measureBtn: 'Measure Accuracy (SAM3 vs GT)',
     recordTitle: 'Single-Odin Data Capture (image + depth + robot state)', recordStart: 'Start Continuous Recording', recordStop: 'Stop Recording', recordSnap: 'Snapshot',
     fastTitle: 'Fast-RUA Autonomous Task', runRua: 'Run RUA Task', epStop: 'Stop', noTurns: 'No turn data yet',
-    presetResetHint: 'Note: The scene preset button above resets the table and arm; clicking "Run RUA Task" continues directly from the current state.',
+    presetResetHint: 'Note: Only the 4 preset buttons above reset the table and arm; clicking "Run RUA Task" continues directly from the current state.',
     compareTitle: 'Single-Odin vs Odin+Wrist Quantitative Comparison', historyTitle: 'Run History', ruaGui: 'Open Isaac GUI',
     hdRecTitle: 'HD Capture (Isaac Sim + Web Console)', hdIsaacRow: 'HD record Isaac Sim 3D window (unoccluded background MP4)',
     hdCropFull: 'Full Isaac window', hdCropViewport: 'Clean 3D viewport', hdFps24: '24 FPS (HD)', hdFps15: '15 FPS', hdFps30: '30 FPS',
@@ -1239,6 +1251,9 @@ function taskResultHtml(tk) {
 // ---------------- RUA Arm / Odin1 workspace ----------------
 let RUA = {status:null, activeRun:null, streamKey:'', workspace:'nav', frameLoops:{}, taskSynced:false, currentTask:'real_table', offlineStreak:0, manualViewRun:false};
 const RUA_PRESETS = [
+  {task: 'pick_place', instruction: 'Put the red cube into the black tray', max_turns: 12},
+  {task: 'color_sort', instruction: 'Sort the red and blue cubes into matching bins', max_turns: 18},
+  {task: 'drawer_sort', instruction: 'Open the drawer and put the red cube inside', max_turns: 18},
   {task: 'real_table', instruction: 'Put the blue cube into the red box', max_turns: 18}
 ];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
@@ -1292,6 +1307,13 @@ async function ruaPreset(i) {
   $('maxTurnsInput').value = p.max_turns;
   const r = await api('/api/rua/arm', {op: 'reset', task: p.task});
   toast(r.ok ? ('场景已切换: ' + p.task) : (r.error || 'reset failed'));
+  pollRuaStatus();
+}
+async function ruaSwitchScene(task) {
+  RUA.currentTask = task;
+  toast('切换环境中: ' + task + ' ...');
+  const r = await api('/api/rua/arm', {op: 'reset', task});
+  toast(r.ok ? ('环境已切换: ' + task) : (r.error || 'reset failed'));
   pollRuaStatus();
 }
 async function ruaMeasureTest() {
@@ -1410,6 +1432,11 @@ function updateModeButtons(st) {
   $('depthMeshBtn').classList.toggle('mode-active', dm === 'mesh_depth');
   const ps = st.pose_source || 'odin_pose';
   $('poseOdinBtn').classList.toggle('mode-active', ps === 'odin_pose');
+  const tk = st.task || RUA.currentTask || '';
+  $('sceneRealTableBtn').classList.toggle('mode-active', tk === 'real_table');
+  $('scenePickPlaceBtn').classList.toggle('mode-active', tk === 'pick_place');
+  $('sceneColorSortBtn').classList.toggle('mode-active', tk === 'color_sort');
+  $('sceneDrawerSortBtn').classList.toggle('mode-active', tk === 'drawer_sort');
   const single = cm === 'single_odin';
   $('wristOverlay').style.display = single ? '' : 'none';
   $('wristRgbImg').classList.toggle('rua-img-disabled', single);
