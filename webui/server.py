@@ -703,6 +703,56 @@ def rua_videos_list(limit=30):
     return {"ok": True, "videos": rows, "dir": str(VIDEO_DIR)}
 
 
+def rua_export_crash_log():
+    lines = []
+    lines.append("=" * 72)
+    lines.append("Isaac RUA Crash / Diagnostic Log Export")
+    lines.append("exported_at: " + time.strftime("%Y-%m-%d %H:%M:%S %z"))
+    try:
+        import socket
+        lines.append("host: " + socket.gethostname())
+    except Exception:
+        pass
+    lines.append("=" * 72)
+
+    def run(cmd, timeout=15):
+        try:
+            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+            return (r.stdout or "") + (("\n[stderr]\n" + r.stderr) if r.stderr else "")
+        except Exception as e:
+            return f"[error running `{cmd}`]: {e}"
+
+    lines.append("\n## docker inspect isaac_rua_arm62")
+    out = run("docker inspect isaac_rua_arm62 --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}} StartedAt={{.State.StartedAt}} FinishedAt={{.State.FinishedAt}}'")
+    lines.append(out.strip() or "(no output)")
+
+    lines.append("\n## nvidia-smi snapshot")
+    lines.append(run("nvidia-smi").rstrip() or "(no output)")
+    lines.append("\n## nvidia-smi per-process VRAM")
+    lines.append(run("nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv").rstrip() or "(no output)")
+
+    lines.append("\n## docker logs isaac_rua_arm62 (last 400 lines)")
+    lines.append(run("docker logs --tail 400 isaac_rua_arm62 2>&1", timeout=25).rstrip() or "(no output)")
+
+    def tail_file(path, n):
+        pth = Path(path)
+        if not pth.exists():
+            return f"(missing: {path})"
+        try:
+            data = pth.read_text(errors="replace").splitlines()
+            return "\n".join(data[-n:]) or "(empty)"
+        except Exception as e:
+            return f"[error reading {path}]: {e}"
+
+    lines.append("\n## /tmp/rua_logs/arm_sim.log (last 400 lines)")
+    lines.append(tail_file("/tmp/rua_logs/arm_sim.log", 400))
+    for f in ("/tmp/rua_sam3_hf_server.log", "/tmp/rua_vlm_server.log", "/tmp/rua_webui_8766.log"):
+        lines.append(f"\n## {f} (last 120 lines)")
+        lines.append(tail_file(f, 120))
+    lines.append("\n" + "=" * 72 + "\nend of export\n")
+    return "\n".join(lines)
+
+
 def rua_video_file(filename):
     VIDEO_DIR.mkdir(parents=True, exist_ok=True)
     name = str(filename or "")
@@ -2003,6 +2053,17 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         return json.loads(self.rfile.read(length).decode())
 
+    def do_HEAD(self):
+        from urllib.parse import urlparse
+        if urlparse(self.path).path == "/api/rua/logs/export":
+            fname = time.strftime("isaac_rua_crash_log_%Y%m%d_%H%M%S.log")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.end_headers()
+        else:
+            self.send_error(501)
+
     def do_GET(self):
         _parsed = urllib.parse.urlparse(self.path)
         path = _parsed.path
@@ -2127,6 +2188,11 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         self._send(fpath.read_bytes(), ctype=ctype,
                                    headers={"Content-Disposition": f'attachment; filename="rua_benchmark_stats.{ext}"'})
+            elif path == "/api/rua/logs/export":
+                body = rua_export_crash_log()
+                fname = time.strftime("isaac_rua_crash_log_%Y%m%d_%H%M%S.log")
+                self._send(body.encode("utf-8"), ctype="text/plain; charset=utf-8",
+                           headers={"Content-Disposition": f'attachment; filename="{fname}"'})
             elif path == "/api/rua/videos":
                 self._send(rua_videos_list())
             elif path == "/api/rua/video":

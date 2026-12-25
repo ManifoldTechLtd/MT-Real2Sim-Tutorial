@@ -87,7 +87,7 @@
   .rua-micro-label{font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#8aa0bc;margin-bottom:5px}
   .rua-seg{background:#0b1220;border:1px solid #263449;border-radius:8px;padding:3px;display:flex;gap:4px}
   .rua-seg-btn{flex:1;height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .rua-scene-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .rua-scene-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   .rua-scene-btn{height:34px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
   @media (max-width:1080px){.rua-scene-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .rua-preset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
@@ -274,6 +274,7 @@
             <button type="button" class="small primary rua-act" id="btnFirstRunRua" style="background:#11845b;border-color:#11845b" onclick="firstRunRuaDemo()" data-i18n="btnFirstRunRua">60 秒一键试跑</button>
             <button class="small danger rua-act" id="ruaStopBtn" onclick="ruaStack('stop')" data-i18n="ruaStop">停止 RUA</button>
             <button class="small rua-act" id="ruaGuiBtn" onclick="ruaOpenGui()" data-i18n="ruaGui">打开 Isaac GUI</button>
+            <button class="small rua-act" id="ruaExportLogBtn" onclick="window.location.href='/api/rua/logs/export'" data-i18n="btnExportRuaLog">导出崩溃日志</button>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px">
@@ -301,7 +302,6 @@
         <div class="rua-scene-grid">
           <button class="small rua-scene-btn" id="sceneRealTableBtn" onclick="ruaSwitchScene('real_table')" data-i18n="envRealTable">实景桌面</button>
           <button class="small rua-scene-btn" id="sceneAppleBtn" onclick="ruaSwitchScene('real_table_apple')" data-i18n="envApple">实景 · 苹果</button>
-          <button class="small rua-scene-btn" id="sceneHanoiBtn" onclick="ruaSwitchScene('real_table_hanoi')" data-i18n="envHanoi">实景 · 汉诺塔</button>
           <button class="small rua-scene-btn" id="scenePickPlaceBtn" onclick="ruaSwitchScene('pick_place')" data-i18n="envPickPlace">默认桌面</button>
           <button class="small rua-scene-btn" id="sceneColorSortBtn" onclick="ruaSwitchScene('color_sort')" data-i18n="envColorSort">颜色分拣</button>
           <button class="small rua-scene-btn" id="sceneDrawerSortBtn" onclick="ruaSwitchScene('drawer_sort')" data-i18n="envDrawerSort">抽屉任务</button>
@@ -431,7 +431,7 @@
       </div>
       <div class="card" style="grid-column:1/-1">
         <h2 data-i18n="historyTitle">历史运行记录</h2>
-        <table><thead><tr><th>run_id</th><th>模式</th><th>success</th><th>turns/steps</th><th>耗时</th><th>帧数</th><th>操作</th></tr></thead>
+        <table><thead><tr><th>run_id</th><th data-i18n="thRecMode">模式</th><th>success</th><th>turns/steps</th><th data-i18n="thRecTime">耗时</th><th data-i18n="thRecFrames">帧数</th><th data-i18n="thRecOps">操作</th></tr></thead>
         <tbody id="recordsTable"></tbody></table>
       </div>
     </div>
@@ -552,20 +552,29 @@ const I18N = {
     dualCam: '双 Odin1 (+腕部)', depthMode: '深度模式', meshDepth: 'Mesh 深度', lidarDepth: '', poseSourceLabel: 'Pose 来源', poseOdin: 'Odin1 Pose', poseFk: '',
     liveTurnsTitle: '实时步骤',
     presetRealTable: '实景桌面: 蓝块→红盒', recIdle: '未录制', recRecording: '录制中 · frames {n}', waitingTask: '等待任务运行...', idleWaiting: 'IDLE · 等待任务运行...', doneTurns: '完成: {res} · {n} 轮 · {s}s',
-    ruaEnvLabel: '场景 / 环境', envRealTable: '实景桌面', envApple: '实景 · 苹果', envHanoi: '实景 · 汉诺塔', envPickPlace: '默认桌面', envColorSort: '颜色分拣', envDrawerSort: '抽屉任务',
+    ruaEnvLabel: '场景 / 环境', envRealTable: '实景桌面', envApple: '实景 · 苹果', envPickPlace: '默认桌面', envColorSort: '颜色分拣', envDrawerSort: '抽屉任务',
     sceneLabel: '场景', resetScene: '重置场景', odinRgbTitle: 'Odin1 主视角 RGB', odinDepthTitle: 'Odin1 深度彩色图',
     wristTitle: '腕部 Odin1 RGB', wristClosed: '已关闭 · 单 Odin 对比模式', armManualTitle: '机械臂状态 & 手动操作 + 单 Odin 数据录制',
     gripOpen: '打开夹爪', gripClose: '闭合夹爪', measureBtn: '测距精度检验 (SAM3 vs GT)',
     recordTitle: '单 Odin 数据采集（图像+深度+机器人状态）', recordStart: '开始连续录制', recordStop: '停止录制', recordSnap: '单帧抓拍',
     fastTitle: 'Fast-RUA 自主任务执行', runRua: '运行 RUA 任务', epStop: '停止', noTurns: '暂无 Turn 数据',
     presetResetHint: '提示：仅点击上方 4 个场景预设按钮会重置桌面与机械臂；直接修改指令并点「运行 RUA 任务」将在当前状态下分步续接执行。',
-    compareTitle: '单 Odin vs Odin+腕部 定量对比', historyTitle: '历史运行记录', ruaGui: '打开 Isaac GUI',
+
+    cmp3dTitle: '3D 感知定位误差对比', benchCompleted: '已完成自主测试', benchSuccess: '成功', benchFailure: '失败',
+    benchSuccessRate: '成功率', benchFailureRate: '失败率', benchInterrupted: '手动中断', exportCsv: '导出 CSV', exportMd: '导出 Markdown',
+    thScene: '场景', thCamMode: '相机模式', thDepthMode: '深度模式', thDone: '完成', thAvgTurns: '平均轮数', thAvgTime: '平均耗时 s',
+    thOkAvgTurns: '成功平均轮数', thOkAvgTime: '成功平均耗时 s', noData: '暂无数据', noFailures: '暂无失败记录',
+    benchTitle: '自主运行成功率 / 失败率统计（开源基准数据）', failCauseTitle: '失败原因分布',
+    partBTitle: 'Fast-RUA 闭环任务对比', thResult: '结果', thTotalTime: '总耗时 s', thTurnLatency: '单轮延迟 s',
+    compareTitle: '单 Odin vs Odin+腕部 定量对比', historyTitle: '历史运行记录', ruaGui: '打开 Isaac GUI', btnExportRuaLog: '导出崩溃日志',
     hdRecTitle: '高清素材录制 (Isaac Sim + 网页端)', hdIsaacRow: '高清录制 Isaac Sim 3D 窗口 (后台无遮挡 MP4)',
     hdCropFull: '完整 Isaac 窗口', hdCropViewport: '纯净 3D 视口', hdFps24: '24 FPS (HD)', hdFps15: '15 FPS', hdFps30: '30 FPS',
     hdIsaacStart: '开始高清录制 Isaac', hdIsaacStop: '停止录制', hdOpenDir: '打开视频目录', hdRecent: '最近 Isaac MP4',
     webRecRow: '手动录制网页控制台 (浏览器原生高清录屏)', webRecStart: '开始录制网页端', webRecStop: '停止并保存 WebM',
     webRecHint: '浏览器会弹出“选择要共享的标签页/屏幕”，开始录制网页端画面。',
     delete: '删',
+    thRecMode: '模式', thRecTime: '耗时', thRecFrames: '帧数', thRecOps: '操作', viewLog: '查看日志', previewFinal: '预览终帧',
+    noRecords: '暂无记录', completionStatus: '完成状态', downloadMp4: '下载 MP4', noMp4: '暂无 MP4', noCmpData: '暂无对比数据',
   },
   en: {
     appTitle: 'Simulation Robot Console',
@@ -658,20 +667,29 @@ const I18N = {
     dualCam: 'Dual Odin1 (+Wrist)', depthMode: 'Depth mode', meshDepth: 'Mesh Depth', lidarDepth: '', poseSourceLabel: 'Pose source', poseOdin: 'Odin1 Pose', poseFk: '',
     liveTurnsTitle: 'Live Turns',
     presetRealTable: 'Real Table: Blue → Red Box', recIdle: 'Idle', recRecording: 'Recording · frames {n}', waitingTask: 'Waiting for task...', idleWaiting: 'IDLE · Waiting for task...', doneTurns: 'Done: {res} · {n} turns · {s}s',
-    ruaEnvLabel: 'Scene / Environment', envRealTable: 'Scanned Table', envApple: 'Scanned · Apple', envHanoi: 'Scanned · Hanoi', envPickPlace: 'Default Table', envColorSort: 'Color Sort', envDrawerSort: 'Drawer Sort',
+    ruaEnvLabel: 'Scene / Environment', envRealTable: 'Scanned Table', envApple: 'Scanned · Apple', envPickPlace: 'Default Table', envColorSort: 'Color Sort', envDrawerSort: 'Drawer Sort',
     sceneLabel: 'Scene', resetScene: 'Reset Scene', odinRgbTitle: 'Odin1 Primary RGB', odinDepthTitle: 'Odin1 Depth',
     wristTitle: 'Wrist Odin1 RGB', wristClosed: 'Disabled · single-Odin comparison mode', armManualTitle: 'Arm Status & Manual Control + Single-Odin Recording',
     gripOpen: 'Open Gripper', gripClose: 'Close Gripper', measureBtn: 'Measure Accuracy (SAM3 vs GT)',
     recordTitle: 'Single-Odin Data Capture (image + depth + robot state)', recordStart: 'Start Continuous Recording', recordStop: 'Stop Recording', recordSnap: 'Snapshot',
     fastTitle: 'Fast-RUA Autonomous Task', runRua: 'Run RUA Task', epStop: 'Stop', noTurns: 'No turn data yet',
     presetResetHint: 'Note: Only the 4 preset buttons above reset the table and arm; clicking "Run RUA Task" continues directly from the current state.',
-    compareTitle: 'Single-Odin vs Odin+Wrist Quantitative Comparison', historyTitle: 'Run History', ruaGui: 'Open Isaac GUI',
+
+    cmp3dTitle: '3D Perception Localization Error Comparison', benchCompleted: 'Completed runs', benchSuccess: 'Success', benchFailure: 'Failure',
+    benchSuccessRate: 'Success rate', benchFailureRate: 'Failure rate', benchInterrupted: 'Interrupted', exportCsv: 'Export CSV', exportMd: 'Export Markdown',
+    thScene: 'Scene', thCamMode: 'Camera mode', thDepthMode: 'Depth mode', thDone: 'Done', thAvgTurns: 'Avg turns', thAvgTime: 'Avg time s',
+    thOkAvgTurns: 'OK avg turns', thOkAvgTime: 'OK avg time s', noData: 'No data yet', noFailures: 'No failures recorded',
+    benchTitle: 'Autonomous Run Success / Failure Statistics (open benchmark data)', failCauseTitle: 'Failure Cause Distribution',
+    partBTitle: 'Fast-RUA Closed-Loop Task Comparison', thResult: 'Result', thTotalTime: 'Total time s', thTurnLatency: 'Turn latency s',
+    compareTitle: 'Single-Odin vs Odin+Wrist Quantitative Comparison', historyTitle: 'Run History', ruaGui: 'Open Isaac GUI', btnExportRuaLog: 'Export Crash Log',
     hdRecTitle: 'HD Capture (Isaac Sim + Web Console)', hdIsaacRow: 'HD record Isaac Sim 3D window (unoccluded background MP4)',
     hdCropFull: 'Full Isaac window', hdCropViewport: 'Clean 3D viewport', hdFps24: '24 FPS (HD)', hdFps15: '15 FPS', hdFps30: '30 FPS',
     hdIsaacStart: 'Start HD Isaac Recording', hdIsaacStop: 'Stop Recording', hdOpenDir: 'Open Video Folder', hdRecent: 'Recent Isaac MP4s',
     webRecRow: 'Manual Web Console Recording (native browser screen capture)', webRecStart: 'Start WebUI Recording', webRecStop: 'Stop and Save WebM',
     webRecHint: 'The browser will ask which tab/screen to share, then records the WebUI view.',
     delete: 'del',
+    thRecMode: 'Mode', thRecTime: 'Time s', thRecFrames: 'Frames', thRecOps: 'Actions', viewLog: 'View Log', previewFinal: 'Final Frame',
+    noRecords: 'No records yet', completionStatus: 'Completion', downloadMp4: 'Download MP4', noMp4: 'No MP4s yet', noCmpData: 'No comparison data yet',
   }
 };
 const _qlang = new URLSearchParams(location.search).get('lang');
@@ -1341,7 +1359,6 @@ async function ruaPreset(i) {
 async function ruaSwitchScene(task) {
   RUA.currentTask = task;
   if (task === 'real_table_apple') $('instrInput').value = 'Put the red apple into the red box';
-  else if (task === 'real_table_hanoi') $('instrInput').value = 'Move the blue disc to the right pad';
   else if (task === 'real_table') $('instrInput').value = 'Put the blue cube into the red box';
   toast('切换环境中: ' + task + ' ...');
   const r = await api('/api/rua/arm', {op: 'reset', task});
@@ -1434,7 +1451,7 @@ function renderLiveTurns(turns, summary, running, instruction) {
 }
 function renderRuaTurns(turns, summary, logTail) {
   if (!turns || !turns.length) {
-    $('turnTrace').innerHTML = logTail ? `<pre>${esc(logTail)}</pre>` : '暂无 Turn 数据';
+    $('turnTrace').innerHTML = logTail ? `<pre>${esc(logTail)}</pre>` : t('noTurns');
     return;
   }
   $('turnTrace').innerHTML = turns.map(x => `<div class="turn">
@@ -1444,7 +1461,7 @@ function renderRuaTurns(turns, summary, logTail) {
     ${x.code ? `<pre>${esc(x.code)}</pre>` : ''}
     ${x.stdout ? `<div class="muted">stdout: ${esc(x.stdout)}</div>` : ''}
     ${x.error ? `<div style="color:#ff9090">error: ${esc(x.error)}</div>` : ''}
-  </div>`).join('') + (summary ? `<div class="turn"><b>完成状态</b><div>success=${esc(summary.success)} · end_reason=${esc(summary.end_reason || '-')}${summary.end_reason === 'turn_limit' ? ' (已达 max_turns 上限自动结束)' : ''} · turns=${esc(summary.turns)} · duration=${esc(summary.duration_s)}s</div></div>` : '');
+  </div>`).join('') + (summary ? `<div class="turn"><b>${t('completionStatus')}</b><div>success=${esc(summary.success)} · end_reason=${esc(summary.end_reason || '-')}${summary.end_reason === 'turn_limit' ? ' (已达 max_turns 上限自动结束)' : ''} · turns=${esc(summary.turns)} · duration=${esc(summary.duration_s)}s</div></div>` : '');
 }
 async function pollRuaEpisodeLog(runId) {
   const qs = runId || RUA.activeRun ? '?run_id=' + encodeURIComponent(runId || RUA.activeRun) : '';
@@ -1467,7 +1484,6 @@ function updateModeButtons(st) {
   const tk = st.task || RUA.currentTask || '';
   $('sceneRealTableBtn').classList.toggle('mode-active', tk === 'real_table');
   if ($('sceneAppleBtn')) $('sceneAppleBtn').classList.toggle('mode-active', tk === 'real_table_apple');
-  if ($('sceneHanoiBtn')) $('sceneHanoiBtn').classList.toggle('mode-active', tk === 'real_table_hanoi');
   $('scenePickPlaceBtn').classList.toggle('mode-active', tk === 'pick_place');
   $('sceneColorSortBtn').classList.toggle('mode-active', tk === 'color_sort');
   $('sceneDrawerSortBtn').classList.toggle('mode-active', tk === 'drawer_sort');
@@ -1642,36 +1658,36 @@ function partATable(partA) {
       rows.push(`<tr><td>${esc(mode)}</td><td>${esc(pose)}</td><td>${x.mean_error_cm}</td><td>${x.mean_abs_z_error_cm}</td><td>${x.found_count}/4</td></tr>`);
     });
   });
-  return `<h2>3D 感知定位误差对比</h2><table><thead><tr><th>mode</th><th>pose</th><th>mean err cm</th><th>mean abs z cm</th><th>found</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  return `<h2>${t('cmp3dTitle')}</h2><table><thead><tr><th>mode</th><th>pose</th><th>mean err cm</th><th>mean abs z cm</th><th>found</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 function benchmarkStatsTable(st) {
   if (!st || !st.overall) return '';
   const o = st.overall;
   const pct = x => (Math.round((x || 0) * 1000 + 1e-9) / 10).toFixed(1) + '%';
   const badges = `<div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0">
-    <span class="badge idle">已完成自主测试 ${o.completed_runs}</span>
-    <span class="badge ok">成功 ${o.successes}</span>
-    <span class="badge bad">失败 ${o.failures}</span>
-    <span class="badge ok">成功率 ${pct(o.success_rate)}</span>
-    <span class="badge ${o.failures ? 'bad' : 'idle'}">失败率 ${pct(o.failure_rate)}</span>
-    <span class="badge idle">手动中断 ${o.interrupted_runs}</span>
-    <button class="small" onclick="window.open('/api/rua/stats/export?fmt=csv','_blank')">导出 CSV</button>
-    <button class="small" onclick="window.open('/api/rua/stats/export?fmt=md','_blank')">导出 Markdown</button>
+    <span class="badge idle">${t('benchCompleted')} ${o.completed_runs}</span>
+    <span class="badge ok">${t('benchSuccess')} ${o.successes}</span>
+    <span class="badge bad">${t('benchFailure')} ${o.failures}</span>
+    <span class="badge ok">${t('benchSuccessRate')} ${pct(o.success_rate)}</span>
+    <span class="badge ${o.failures ? 'bad' : 'idle'}">${t('benchFailureRate')} ${pct(o.failure_rate)}</span>
+    <span class="badge idle">${t('benchInterrupted')} ${o.interrupted_runs}</span>
+    <button class="small" onclick="window.open('/api/rua/stats/export?fmt=csv','_blank')">${t('exportCsv')}</button>
+    <button class="small" onclick="window.open('/api/rua/stats/export?fmt=md','_blank')">${t('exportMd')}</button>
   </div>`;
   const modeRows = (st.by_task_mode || []).map(g =>
     `<tr><td>${esc(g.task)}</td><td>${esc(g.camera_mode)}</td><td>${esc(g.depth_mode)}</td><td>${g.completed_runs}</td><td>${g.successes}</td><td>${g.failures}</td><td>${pct(g.success_rate)}</td><td>${pct(g.failure_rate)}</td><td>${g.avg_turns}</td><td>${g.avg_duration_s}</td><td>${g.avg_ok_turns}</td><td>${g.avg_ok_duration_s}</td></tr>`).join('');
-  const modeTable = `<table><thead><tr><th>场景</th><th>相机模式</th><th>深度模式</th><th>完成</th><th>成功</th><th>失败</th><th>成功率</th><th>失败率</th><th>平均轮数</th><th>平均耗时 s</th><th>成功平均轮数</th><th>成功平均耗时 s</th></tr></thead><tbody>${modeRows || '<tr><td colspan="12" class="muted">暂无数据</td></tr>'}</tbody></table>`;
+  const modeTable = `<table><thead><tr><th>${t('thScene')}</th><th>${t('thCamMode')}</th><th>${t('thDepthMode')}</th><th>${t('thDone')}</th><th>${t('benchSuccess')}</th><th>${t('benchFailure')}</th><th>${t('benchSuccessRate')}</th><th>${t('benchFailureRate')}</th><th>${t('thAvgTurns')}</th><th>${t('thAvgTime')}</th><th>${t('thOkAvgTurns')}</th><th>${t('thOkAvgTime')}</th></tr></thead><tbody>${modeRows || '<tr><td colspan="12" class="muted">' + t('noData') + '</td></tr>'}</tbody></table>`;
   const causes = Object.entries(st.failure_causes || {});
   const maxc = Math.max(1, ...causes.map(x => x[1]));
   const causeRows = causes.length ? causes.map(([cat, n]) =>
     `<div class="row" style="margin:2px 0"><span style="width:150px">${esc(cat)}</span><span style="display:inline-block;height:10px;border-radius:3px;background:var(--bad,#c44);width:${Math.round(220 * n / maxc)}px"></span><span style="margin-left:6px">${n}</span></div>`).join('')
-    : '<span class="muted">暂无失败记录</span>';
-  return `<h2>自主运行成功率 / 失败率统计（开源基准数据）</h2>${badges}${modeTable}<h2 style="margin-top:10px">失败原因分布</h2>${causeRows}`;
+    : '<span class="muted">' + t('noFailures') + '</span>';
+  return `<h2>${t('benchTitle')}</h2>${badges}${modeTable}<h2 style="margin-top:10px">${t('failCauseTitle')}</h2>${causeRows}`;
 }
 function partBTable(partB) {
   const rows = Object.entries(partB || {}).map(([mode, x]) =>
     `<tr><td>${esc(mode)}</td><td><span class="badge ${x.success ? 'ok' : 'bad'}">${x.success ? 'success' : 'failed'}</span></td><td>${x.turns}</td><td>${x.duration_s}</td><td>${x.avg_turn_latency_s}</td><td>${x.total_prompt_tokens}/${x.total_completion_tokens}</td><td>${x.frames_recorded}</td></tr>`).join('');
-  return `<h2 style="margin-top:12px">Fast-RUA 闭环任务对比</h2><table><thead><tr><th>mode</th><th>结果</th><th>turns</th><th>总耗时 s</th><th>单轮延迟 s</th><th>tokens p/c</th><th>frames</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<h2 style="margin-top:12px">${t('partBTitle')}</h2><table><thead><tr><th>mode</th><th>${t('thResult')}</th><th>turns</th><th>${t('thTotalTime')}</th><th>${t('thTurnLatency')}</th><th>tokens p/c</th><th>frames</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 let HDREC = {lastVideosFetch:0};
 function fmtElapsed(sec) {
@@ -1709,8 +1725,8 @@ async function pollHdRecorder(force) {
     HDREC.lastVideosFetch = now;
     const vr = await api('/api/rua/videos');
     const rows = (vr.videos || []).slice(0, 5).map(x =>
-      `<div class="row" style="margin:3px 0"><span style="flex:1;word-break:break-all">${esc(x.name)} · ${x.size_mb} MB · ${esc(x.mtime)}</span><button class="small" onclick="window.open('/api/rua/video?file=${encodeURIComponent(x.name)}','_blank')">下载 MP4</button></div>`).join('');
-    $('hdVideoList').innerHTML = rows || '<span class="muted">暂无 MP4</span>';
+      `<div class="row" style="margin:3px 0"><span style="flex:1;word-break:break-all">${esc(x.name)} · ${x.size_mb} MB · ${esc(x.mtime)}</span><button class="small" onclick="window.open('/api/rua/video?file=${encodeURIComponent(x.name)}','_blank')">${t('downloadMp4')}</button></div>`).join('');
+    $('hdVideoList').innerHTML = rows || '<span class="muted">' + t('noMp4') + '</span>';
   }
 }
 let WEBREC = {recorder:null, stream:null, chunks:[], startedAt:0};
@@ -1765,7 +1781,7 @@ async function pollRuaCompare() {
   if (RUA.workspace !== 'rua') return;
   const r = await api('/api/rua/compare');
   const c = r.comparison || {};
-  const cmpHtml = (c.part_a || c.part_b) ? partATable(c.part_a) + partBTable(c.part_b) : '<span class="muted">暂无 comparison 数据</span>';
+  const cmpHtml = (c.part_a || c.part_b) ? partATable(c.part_a) + partBTable(c.part_b) : '<span class="muted">' + t('noCmpData') + '</span>';
   $('compareTables').innerHTML = benchmarkStatsTable(r.benchmark_stats) + cmpHtml;
 }
 async function pollRuaRecords() {
@@ -1777,10 +1793,10 @@ async function pollRuaRecords() {
     const badge = s.success == null ? '<span class="badge idle">manual</span>' : `<span class="badge ${s.success ? 'ok' : 'bad'}">${s.success ? 'success' : 'failed'}</span>`;
     const finalFile = x.has_final_snapshot ? 'final_snapshot.jpg' : 'odin_rgb.jpg';
     return `<tr><td style="max-width:270px;word-break:break-all">${esc(x.run_id)}</td><td>${esc(mode)}</td><td>${badge}</td><td>${s.turns || '-'}/${s.steps || '-'}</td><td>${s.duration_s || '-'}</td><td>${x.frames || 0}</td>
-      <td><button class="small" onclick="ruaViewLog('${esc(x.run_id)}')">查看日志</button>
-      <button class="small" onclick="window.open('/api/rua/record_image?run_id=${encodeURIComponent(x.run_id)}&file=${encodeURIComponent(finalFile)}','_blank')">预览终帧</button></td></tr>`;
+      <td><button class="small" onclick="ruaViewLog('${esc(x.run_id)}')">${t('viewLog')}</button>
+      <button class="small" onclick="window.open('/api/rua/record_image?run_id=${encodeURIComponent(x.run_id)}&file=${encodeURIComponent(finalFile)}','_blank')">${t('previewFinal')}</button></td></tr>`;
   }).join('');
-  $('recordsTable').innerHTML = rows || '<tr><td colspan="7" class="muted">暂无记录</td></tr>';
+  $('recordsTable').innerHTML = rows || '<tr><td colspan="7" class="muted">' + t('noRecords') + '</td></tr>';
 }
 function ruaViewLog(runId) { RUA.activeRun = runId; RUA.manualViewRun = true; pollRuaEpisodeLog(runId); switchWorkspace('rua'); }
 
