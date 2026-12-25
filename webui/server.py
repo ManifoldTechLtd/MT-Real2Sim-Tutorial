@@ -62,7 +62,21 @@ COMPOSE_RUN62 = os.environ.get("COMPOSE_RUN62") or (
 COMPOSE_ROS2 = REPO / "docker" / "docker-compose.yml"
 SIM_CONTAINER = "isaac_nav_isaac62"
 ROS2_CONTAINER = "isaac_nav_ros2"
-ONS2_ROOT = os.environ.get("ONS2_ROOT", str(REPO.parent / "nav_sim_wt"))
+def _detect_ons2_root():
+    env_root = os.environ.get("ONS2_ROOT")
+    if env_root and env_root.strip():
+        return env_root
+    candidates = [REPO.parent / "Odin-Nav-Stack2", REPO.parent / "base_inspection", REPO.parent / "nav_sim_wt"]
+    for cand in candidates:
+        if (cand / "ros2_ws" / "install" / "setup.bash").is_file():
+            return str(cand)
+    for cand in candidates:
+        if (cand / "ros2_ws" / "src").is_dir():
+            return str(cand)
+    return str(REPO.parent / "Odin-Nav-Stack2")
+
+
+ONS2_ROOT = _detect_ons2_root()
 APP_VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").exists() else "0.2.1"
 ALLOWED_FILE_ROOTS = [REPO, DATASET_DIR, Path.home(), Path.home() / "视频", Path.home() / "下载"]
 NAME_RE = re.compile(r"^[a-z0-9_]{2,40}$")
@@ -457,12 +471,23 @@ def launch_worker(task, payload):
             STATE["sim_state"] = "normal"
 
         task_log(task, "启动 ROS2 桥接容器")
-        run_cmd(["docker", "start", ROS2_CONTAINER], timeout=30)
-        time.sleep(2)
+        rc_insp, mount_src, _ = run_cmd(
+            ["docker", "inspect", ROS2_CONTAINER, "--format",
+             "{{range .Mounts}}{{if eq .Destination \"/ons2\"}}{{.Source}}{{end}}{{end}}"], timeout=10)
+        if rc_insp == 0 and mount_src.strip() and mount_src.strip() != ONS2_ROOT:
+            task_log(task, f"ONS2 挂载源过期（{mount_src.strip()} ≠ {ONS2_ROOT}），重建 ROS2 容器")
+            run_cmd(["docker", "rm", "-f", ROS2_CONTAINER], timeout=20)
+        else:
+            run_cmd(["docker", "start", ROS2_CONTAINER], timeout=30)
+            time.sleep(2)
         if not container_running(ROS2_CONTAINER):
             run_cmd(["docker", "compose", "-p", "isaac62ros2", "-f", str(COMPOSE_ROS2),
                      "up", "-d", "ros2"], timeout=60,
                     env={"ONS2_ROOT": ONS2_ROOT, "DATASET_DIR": str(DATASET_DIR)})
+        if not ons2_install_present():
+            task_log(task, "❌ " + ONS2_INSTALL_ERR)
+            task_finish(task, False, ONS2_INSTALL_ERR)
+            return
         lut = scene.get("lut")
         # 容器内只有 /integrations 挂载点，必须传容器路径而非宿主机路径
         lut_container = f"/integrations/ons2/color_luts/{os.path.basename(lut)}" if lut else None
@@ -484,6 +509,12 @@ def launch_worker(task, payload):
                  "source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && "
                  "python3 /tmp/ros_state_pub.py >/tmp/ros_state_pub.log 2>&1"], timeout=10)
         task_log(task, "状态发布器已启动")
+        # foxglove_bridge 独立于 ONS2 导航栈：即使地形图缺失导致导航栈未起，可视化仍可用
+        run_cmd(["docker", "exec", "-d", ROS2_CONTAINER, "bash", "-lc",
+                 "pgrep -f foxglove_bridge >/dev/null 2>&1 || ("
+                 "source /opt/ros/jazzy/setup.bash && "
+                 "ros2 run foxglove_bridge foxglove_bridge --ros-args -p port:=8765 "
+                 "-p send_buffer_limit:=200000000 >/tmp/foxglove.log 2>&1)"], timeout=10)
 
         if mode == "ons2":
             map_yaml = scene.get("map_yaml")
@@ -1093,6 +1124,21 @@ control:
 """
 
 
+def ons2_install_present():
+    try:
+        rc, _, _ = run_cmd(["docker", "exec", ROS2_CONTAINER, "test", "-f",
+                            "/ons2/ros2_ws/install/setup.bash"], timeout=8)
+        return rc == 0
+    except Exception:
+        return False
+
+
+ONS2_INSTALL_ERR = ("ONS2 工作空间未正确挂载/编译：容器内缺少 /ons2/ros2_ws/install/setup.bash。"
+                    "请确认 ONS2_ROOT 指向已 colcon build 的 Odin-Nav-Stack2/base_inspection 后重新启动。"
+                    " / ONS2 workspace not mounted/built: /ons2/ros2_ws/install/setup.bash missing in container. "
+                    "Point ONS2_ROOT at a colcon-built Odin-Nav-Stack2/base_inspection checkout and relaunch.")
+
+
 # ------------------------------------------------------------------ map / mission
 
 def ros2_once(topic, timeout=6):
@@ -1172,6 +1218,8 @@ def start_mission_api(payload):
                 float(w["x"]), float(w["y"]), float(w.get("yaw", 0.0)),
                 float(w.get("dwell_sec", 2.0)), name))
     body = "{waypoints: [%s], loop: %s, temporary: %s}" % (", ".join(items), loop, temporary)
+    if not ons2_install_present():
+        return False, ONS2_INSTALL_ERR
     cmd = ("source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && "
            "ros2 service call /waypoint_manager/start_mission "
            f"nav_interfaces/srv/StartMission \"{body}\"")

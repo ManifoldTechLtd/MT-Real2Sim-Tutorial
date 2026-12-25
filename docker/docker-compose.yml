@@ -95,6 +95,9 @@ services:
     volumes:
       # ONS2 checkout (nav stack) and the sim-side ROS2 bridge workspace
       - ${ONS2_ROOT:-../Odin-Nav-Stack2}:/ons2
+      # colcon --symlink-install trees contain absolute host-path symlinks;
+      # mounting the checkout at its original host path keeps them resolvable in-container.
+      - ${ONS2_ROOT:-../Odin-Nav-Stack2}:${ONS2_ROOT:-/ons2}
       - ../ros2_ws/src/sim_bridge_ros2:/ons2/ros2_ws/src/sim_bridge_ros2:ro
       - ../integrations:/integrations:ro
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
