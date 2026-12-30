@@ -95,6 +95,7 @@ class SimBridgeNode(Node):
         self.declare_parameter('color_lut_path', '')
         self.declare_parameter('lut_gamma', 1.0)
         self.declare_parameter('camera_color', False)
+        self.declare_parameter('crop_cloud_to_camera', False)
         self.declare_parameter('camera_color_max_age', 0.25)
 
         g = self.get_parameter
@@ -119,6 +120,7 @@ class SimBridgeNode(Node):
         self.imu_offset = [float(v) for v in g('imu_offset_xyz').value]
         self.publish_image = bool(g('publish_image').value)
         self.camera_color = bool(g('camera_color').value)
+        self.crop_cloud_to_camera = bool(self.get_parameter('crop_cloud_to_camera').value)
         self.camera_color_max_age = float(g('camera_color_max_age').value)
         self._pose_hist = deque(maxlen=400)
         self._img_hist = deque(maxlen=8)
@@ -618,7 +620,15 @@ class SimBridgeNode(Node):
                 hit = self._lut_keys[pos] == keys
                 cols[hit] = self._lut_colors[pos[hit]]
             if use_camera:
-                cols = self._apply_camera_colors(arr, d, cols)
+                cols, cam_mask = self._apply_camera_colors(arr, d, cols)
+                if self.crop_cloud_to_camera:
+                    if cam_mask is None or not cam_mask.any():
+                        return
+                    arr = arr[cam_mask]
+                    cols = cols[cam_mask]
+                    msg.width = int(arr.shape[0])
+                    if arr.shape[0] == 0:
+                        return
             packed = ((cols[:, 0].astype(np.uint32) << 16)
                       | (cols[:, 1].astype(np.uint32) << 8)
                       | cols[:, 2].astype(np.uint32))
@@ -770,28 +780,30 @@ class SimBridgeNode(Node):
         return image
 
     def _apply_camera_colors(self, pts, d, cols):
-        """Project the nearest image onto map-frame points (static-scene coloring)."""
+        """Project the nearest image onto map-frame points (static-scene coloring).
+
+        Returns (cols, mask); mask is None when no usable image/pose."""
         if not self._img_hist or not self._pose_hist:
-            return cols
+            return cols, None
         try:
             ts = float(d['ts'])
         except (KeyError, TypeError, ValueError):
-            return cols
+            return cols, None
         idx = nearest_stamp_index([h[0] for h in self._img_hist], ts)
         if idx is None:
-            return cols
+            return cols, None
         img_ts, jpeg, intr, b2c = self._img_hist[idx]
         if abs(img_ts - ts) > self.camera_color_max_age:
-            return cols
+            return cols, None
         pid = nearest_stamp_index([p[0] for p in self._pose_hist], img_ts)
         if pid is None:
-            return cols
+            return cols, None
         p = self._pose_hist[pid]
         if abs(p[0] - img_ts) > 0.15:
-            return cols
+            return cols, None
         image = self._decode_jpeg(img_ts, jpeg)
         if image is None:
-            return cols
+            return cols, None
         quat = b2c['quat_xyzw']
         cam_xyz, cam_quat = compose_transform(
             [p[1], p[2], p[3]], [p[7], p[4], p[5], p[6]],
@@ -800,7 +812,7 @@ class SimBridgeNode(Node):
         if mask.any():
             cols = cols.copy()
             cols[mask] = colors[mask]
-        return cols
+        return cols, mask
 
     def _publish_imu(self, d):
         if self.imu_impair is not None:

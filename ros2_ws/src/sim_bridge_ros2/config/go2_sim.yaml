@@ -32,6 +32,7 @@ impair:
 publish_image: true
 # Project the latest camera frame onto cloud_slam (LUT stays as fallback).
 camera_color: true
+crop_cloud_to_camera: true   # 点云裁剪至相机视场, 与图像深度边界一致零灰点
 camera_color_max_age: 0.6
 # Source-PCD colors are ~2x darker than camera samples; 0.5 matches medians.
 lut_gamma: 0.5

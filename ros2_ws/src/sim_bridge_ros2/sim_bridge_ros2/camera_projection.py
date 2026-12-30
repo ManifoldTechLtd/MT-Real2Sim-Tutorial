@@ -68,8 +68,12 @@ def project_points(points, cam_xyz, cam_quat_wxyz, intrinsics, min_depth=0.15):
 
 
 def colorize_points(points, image, cam_xyz, cam_quat_wxyz, intrinsics,
-                    min_depth=0.15):
-    """Sample image RGB for projected points; nearest point wins per pixel."""
+                    min_depth=0.15, depth_tolerance=0.15):
+    """Sample image RGB for projected points; nearest surface wins per pixel.
+
+    All points within depth_tolerance of the per-pixel nearest depth share
+    that pixel's real color (no discarded same-pixel duplicates); points
+    occluded by more than depth_tolerance stay masked off."""
     u, v, depth, mask = project_points(
         points, cam_xyz, cam_quat_wxyz, intrinsics, min_depth=min_depth)
     colors = np.zeros((len(mask), 3), dtype=np.uint8)
@@ -77,13 +81,13 @@ def colorize_points(points, image, cam_xyz, cam_quat_wxyz, intrinsics,
         return colors, mask
 
     width = int(image.shape[1])
+    height = int(image.shape[0])
     idx = np.flatnonzero(mask)
     pix = v[idx].astype(np.int64) * width + u[idx].astype(np.int64)
-    order = idx[np.argsort(depth[idx], kind='stable')]
-    pix_sorted = v[order].astype(np.int64) * width + u[order].astype(np.int64)
-    _, first = np.unique(pix_sorted, return_index=True)
+    pix_min_depth = np.full(height * width, np.inf)
+    np.minimum.at(pix_min_depth, pix, depth[idx])
     keep = np.zeros(len(mask), dtype=bool)
-    keep[order[first]] = True
+    keep[idx[depth[idx] <= pix_min_depth[pix] + depth_tolerance]] = True
     mask = keep
 
     rows = v[mask].astype(np.int64)
