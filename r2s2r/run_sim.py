@@ -212,8 +212,13 @@ except ImportError:  # Isaac Sim 6.2: legacy core.api removed, use SimulationMan
 
 physics_dt = physics_dt_for(config["quadruped"].get("robot_type", ""))
 render_hz = float(config.get("simulation", {}).get("render_hz", 50.0))
+render_hz_env = (os.getenv("SIM_RENDER_HZ") or "").strip()
+if render_hz_env:
+    render_hz = float(render_hz_env)
 rendering_dt = 1.0 / render_hz
-print(f"[run_sim] physics_dt={physics_dt:.4f}, rendering_dt={rendering_dt:.4f} ({render_hz:g}Hz)")
+_substeps = max(1, int(round(rendering_dt / physics_dt)))
+print(f"[run_sim] physics_dt={physics_dt:.4f}, rendering_dt={rendering_dt:.4f} "
+      f"({render_hz:g}Hz, {_substeps} physics steps/frame)")
 
 sim_params = {}
 gpu_parts_env = (os.getenv('GPU_MAX_PARTITIONS') or '').strip()

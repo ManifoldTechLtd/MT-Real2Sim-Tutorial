@@ -3,7 +3,7 @@
 # ========================================
 # 与 5.1 go2_inspection_rm.yaml 的差异:
 #   - 6.2 要求 USDZ 以 gauss.usda 为根层 (inspection_rm_v2_gaussroot.usdz)
-#   - 固定 DLAA (aa/op=4)，render_hz 25 (RT2 下每帧 8 物理步)
+#   - 固定 DLAA (aa/op=4)，render_hz 12.5 (RT2 下每帧 16 物理步，与可达渲染帧率对齐)
 # 地图 625×361 @0.05m，floor_z=-0.339（场景 position.z=+0.339）。
 simulation:
   headless: false
@@ -12,7 +12,10 @@ simulation:
   aa_mode: 4        # /rtx/post/aa/op: 4=DLAA
   # render_mode: 6.2 默认即 RT2, 不重复设置
   view_cam: true    # GUI 录制取景相机 (第三人称跟随), 与 sensor camera1 解耦
-  render_hz: 25     # 渲染/控制帧率 (RT2 下每帧 8 个物理步; 5.1 实测 RTF 0.674)
+  # 实测 RT2+3DGS 渲染约 13 fps；25Hz(0.04s/帧) 会让仿真只跑到约 0.5 倍速。
+  # 对齐到 12.5Hz(0.08s/帧 = 16 x 0.005s 物理步)，分辨率/DLAA/RT2 画质均不变，
+  # 缩小仿真时间与墙钟的差距；可用 SIM_RENDER_HZ 环境变量覆盖做 A/B 测试。
+  render_hz: 12.5
   window_width: 1280
   window_height: 720
   render_opt:
