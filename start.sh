@@ -371,7 +371,8 @@ if [ "$STACK" = "ons2" ] && [ "$RUNTIME" = "ros2" ]; then
 
     info "启动 ROS2 sim_bridge ..."
     docker exec -d isaac_nav_ros2 bash -lc \
-        "export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && \
+        "export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 && \
+         export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && \
          source /opt/ros/jazzy/setup.bash && \
          source /ons2/ros2_ws/install/setup.bash && \
          ros2 launch sim_bridge_ros2 bridge.launch.py \
@@ -397,7 +398,8 @@ if [ "$STACK" = "ons2" ] && [ "$RUNTIME" = "ros2" ]; then
 
     info "启动 ONS2 导航栈 (ROS2, map=${MAP_NAME}) ..."
     docker exec -d isaac_nav_ros2 bash -lc \
-        "export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && \
+        "export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 && \
+         export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && \
          bash /ons2/scripts/ons2_sim_ros2.sh \
            --map /integrations/ons2/maps/${MAP_NAME}.yaml \
            >/tmp/ons2_sim.log 2>&1"

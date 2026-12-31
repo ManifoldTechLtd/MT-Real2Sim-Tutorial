@@ -32,6 +32,12 @@ RUN pip3 install --no-cache-dir --break-system-packages --ignore-installed \
 # gctl==1.2 pins an old matplotlib sdist; NeuPAN does not import matplotlib, so install
 # gctl without deps and provide numpy/scipy from this image.
 RUN pip3 install --no-cache-dir --break-system-packages --no-deps "ecos==2.0.14"
+# Prevent OpenBLAS/OMP from spawning dozens of spin-wait threads during pointcloud projection.
+ENV OPENBLAS_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    NUMEXPR_NUM_THREADS=1
+
 RUN pip3 install --no-cache-dir --break-system-packages msgpack
 
 RUN pip3 install --no-cache-dir --break-system-packages \

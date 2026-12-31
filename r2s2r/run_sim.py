@@ -369,6 +369,7 @@ _cmd = np.zeros(3, dtype=np.float64)  # [vx, vy, wz]
 _frame_count = 0
 _need_reinit = False
 _ever_received_ros_cmd = False  # 是否曾收到过 ROS cmd_vel
+_kb_active = False  # Isaac 窗口 WASD/QE 正在按下时优先于 ROS cmd_vel
 
 # 发布频率控制
 _pose_interval = 1.0 / bridge_cfg.get("pose_rate", 50)
@@ -615,10 +616,12 @@ def on_render_step():
     set_pose_req = bridge_server.get_set_pose_requested()
     if set_pose_req is not None:
         reset_robot(pose=set_pose_req)
-    # ---- 接收 cmd_vel (来自 ROS1) ----
-    # 优先级: ROS cmd_vel > 键盘 (键盘已在 update_keyboard_cmd 中设置 _cmd)
+    # ---- 接收 cmd_vel (来自 ROS) ----
+    # 优先级: 正在按下的 Isaac 窗口键盘 WASD/QE > ROS cmd_vel
     ros_cmd = bridge_server.get_latest_cmd_vel(timeout=1.0)
-    if ros_cmd is not None:
+    if _kb_active:
+        pass
+    elif ros_cmd is not None:
         _ever_received_ros_cmd = True
         _cmd[0] = ros_cmd[0]  # vx — 覆盖键盘值
         _cmd[1] = ros_cmd[1]  # vy
@@ -780,12 +783,11 @@ def _setup_keyboard():
 
 
 def update_keyboard_cmd():
-    """从键盘状态更新速度指令 (作为 fallback, ROS cmd_vel 在 on_render_step 中覆盖)"""
-    global _cmd, _r_prev, _p_prev
+    """从键盘状态更新速度指令（按下 WASD/QE 时优先于 ROS cmd_vel，松手回零交还 ROS）"""
+    global _cmd, _r_prev, _p_prev, _kb_active
     if not _has_keyboard:
+        _kb_active = False
         return
-    # 不再因 bridge 连接就禁用键盘!
-    # 键盘始终设置 _cmd, 如果 ROS cmd_vel 到达则在 on_render_step 中覆盖
 
     import carb.input
     K = carb.input.KeyboardInput
@@ -815,8 +817,15 @@ def update_keyboard_cmd():
         wz += _yaw_speed
     if _key_state.get(K.E, False):
         wz -= _yaw_speed
-    if (vx == 0.0 and vy == 0.0 and wz == 0.0
-            and bridge_server.connected and _ever_received_ros_cmd):
+    kb_now = (vx != 0.0 or vy != 0.0 or wz != 0.0)
+    was_active = _kb_active
+    _kb_active = kb_now
+    if not kb_now:
+        if was_active:
+            _cmd[:] = 0.0
+            print("[run_sim] KB cmd: vx=0.0 vy=0.0 wz=0.0")
+        elif not (bridge_server.connected and _ever_received_ros_cmd):
+            _cmd[:] = 0.0
         return
     if vx != _cmd[0] or vy != _cmd[1] or wz != _cmd[2]:
         print(f"[run_sim] KB cmd: vx={vx:.1f} vy={vy:.1f} wz={wz:.1f}")

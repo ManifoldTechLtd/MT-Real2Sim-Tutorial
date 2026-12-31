@@ -493,6 +493,7 @@ def launch_worker(task, payload):
         lut_container = f"/integrations/ons2/color_luts/{os.path.basename(lut)}" if lut else None
         lut_arg = f" color_lut_path:={lut_container} lut_gamma:=0.5" if lut_container else ""
         bridge_cmd = (
+            "export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 && "
             "export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && "
             "source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && "
             "ros2 launch sim_bridge_ros2 bridge.launch.py "
@@ -509,9 +510,10 @@ def launch_worker(task, payload):
                  "source /opt/ros/jazzy/setup.bash && source /ons2/ros2_ws/install/setup.bash && "
                  "python3 /tmp/ros_state_pub.py >/tmp/ros_state_pub.log 2>&1"], timeout=10)
         task_log(task, "状态发布器已启动")
-        # foxglove_bridge 独立于 ONS2 导航栈：即使地形图缺失导致导航栈未起，可视化仍可用
+        # foxglove_bridge 独立于 ONS2 导航栈：按 8765 监听端口检测，避免命中 defunct 僵尸进程
         run_cmd(["docker", "exec", "-d", ROS2_CONTAINER, "bash", "-lc",
-                 "pgrep -f foxglove_bridge >/dev/null 2>&1 || ("
+                 "python3 -c \"import socket; s=socket.socket(); s.settimeout(0.3); "
+                 "exit(0 if s.connect_ex(('127.0.0.1',8765))==0 else 1)\" >/dev/null 2>&1 || ("
                  "source /opt/ros/jazzy/setup.bash && "
                  "ros2 run foxglove_bridge foxglove_bridge --ros-args -p port:=8765 "
                  "-p send_buffer_limit:=200000000 >/tmp/foxglove.log 2>&1)"], timeout=10)
@@ -529,7 +531,8 @@ def launch_worker(task, payload):
                      "pkill -f '[n]eupan_action_node|[m]ission_manager_node|[m]ap_planner_node|"
                      "[s]liding_map_node|[s]can_temporal_filter|[p]ointcloud_to_laserscan|"
                      "[a]tomic_move_node' 2>/dev/null || true"], timeout=10)
-            ons2_cmd = ("export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && "
+            ons2_cmd = ("export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 && "
+                        "export FASTRTPS_DEFAULT_PROFILES_FILE=/ons2/ros2_ws/src/sim_bridge_ros2/config/fastdds_large_msg.xml && "
                         f"bash /ons2/scripts/ons2_sim_ros2.sh --map {map_container} "
                         ">/tmp/ons2_sim.log 2>&1")
             run_cmd(["docker", "exec", "-d", ROS2_CONTAINER, "bash", "-lc", ons2_cmd], timeout=10)
